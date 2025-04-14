@@ -1,5 +1,6 @@
 export class Futoshiki {
-	private _guessId: number
+	private _solveSolutions: number
+	// private _guessId: number
 	private _saves: {
 		[Key: string]: {	// name of the save
 			[Key: string]: { // cell key
@@ -11,6 +12,17 @@ export class Futoshiki {
 			}
 		}
 	}
+	private _generateSteps: {
+		[Key: string]: string
+	}
+	private _solveSteps: string[]
+	private _size: number;
+	private _futoshiki: {
+		[key: string]: FutoshikiCell
+	};
+	private _constrains: {
+		[key: string]: CONSTRAINT_VALUES
+	};
 
 	constructor(size: number) {
 		this._size = size
@@ -19,37 +31,44 @@ export class Futoshiki {
 		return this;
 	}
 
+	get code(): string {
+		const values = this.cells
+				.filter(cell => cell.default !== null)
+				.map(cell => `[${cell.col},${cell.row},${cell.default}]`).join(','),
+			constraints = this.cells
+				.filter(cell => cell.lesserThan.length > 0)
+				.map(cell => cell.lesserThanCode).join(',')
+
+		return `new Futoshiki(${this._size})${values !== "" ? `.addValues([${values})]` : ''}${constraints !== "" ? `.addConstraints([${constraints}])` : ""}`
+	}
+
 	get contradictions(): string[] {
 		return this._checkForContradictions()
 	}
 
-	private _generateSteps: { [Key: string]: string }
-
-	get generateSteps(): { [p: string]: string } {
+	get generateSteps(): {
+		[p: string]: string
+	} {
 		return this._generateSteps;
 	}
-
-	private _solveSteps: string[]
 
 	get solveSteps(): string[] {
 		return this._solveSteps;
 	}
 
-	private _size: number;
-
 	get size(): number {
 		return this._size;
 	}
 
-	private _futoshiki: { [key: string]: FutoshikiCell };
-
-	get futoshiki(): { [p: string]: FutoshikiCell } {
+	get futoshiki(): {
+		[p: string]: FutoshikiCell
+	} {
 		return this._futoshiki;
 	}
 
-	private _constrains: { [key: string]: CONSTRAINT_VALUES };
-
-	get constrains(): { [p: string]: CONSTRAINT_VALUES } {
+	get constrains(): {
+		[p: string]: CONSTRAINT_VALUES
+	} {
 		return this._constrains;
 	}
 
@@ -104,8 +123,7 @@ export class Futoshiki {
 		this._constrains[constraintKey.key] = constraintKey.sign
 
 		// This can be generated automatically.
-		const keyA = this.makeCellKey(...A),
-			keyB = this.makeCellKey(...B)
+		const keyA = this.makeCellKey(...A), keyB = this.makeCellKey(...B)
 		this._futoshiki[keyA].setLesserThan(keyB)
 		this._futoshiki[keyB].setGreaterThan(keyA)
 
@@ -114,10 +132,7 @@ export class Futoshiki {
 
 	addConstraints(values: [number, number, number, number][]): Futoshiki {
 		for (let constrain of values) {
-			this.addConstraint(
-				[constrain[0], constrain[1]],
-				[constrain[2], constrain[3]]
-			)
+			this.addConstraint([constrain[0], constrain[1]], [constrain[2], constrain[3]])
 		}
 
 		return this
@@ -138,8 +153,7 @@ export class Futoshiki {
 				// create a new cell
 				if (tblRow % 2 === 0 && tblCol % 2 === 0) {
 					// it's a number cell
-					const row = tblRow / 2,
-						col = tblCol / 2
+					const row = tblRow / 2, col = tblCol / 2
 
 					td.push(`<td class="futoshiki-cell" data-row="${row}" data-col="${col}"><div>${this._futoshiki[`${col}:${row}`].value ? "" : this.suggestionDiv(col, row)}${this._futoshiki[`${col}:${row}`].value ?? ""}</div></td>`)
 				} else {
@@ -150,8 +164,7 @@ export class Futoshiki {
 
 					if (tblRow % 2 === 0 && tblCol % 2 === 1) {
 						// Get the constraint: same row, adjacent columns
-						const row = tblRow / 2,
-							col = (tblCol - 1) / 2
+						const row = tblRow / 2, col = (tblCol - 1) / 2
 						const leftCell = this.getCell(col, row),
 							rightCell = this.getCell(col + 1, row)
 						let sign = ""
@@ -167,8 +180,7 @@ export class Futoshiki {
 
 					if (tblRow % 2 === 1 && tblCol % 2 === 0) {
 						// get the contraint: same col, adjacent rows
-						const row = (tblRow - 1) / 2,
-							col = tblCol / 2
+						const row = (tblRow - 1) / 2, col = tblCol / 2
 						const topCell = this.getCell(col, row),
 							bottomCell = this.getCell(col, row + 1)
 						let sign = ""
@@ -206,7 +218,6 @@ export class Futoshiki {
 				lesserThan: [...cell.lesserThan],
 				greaterThan: [...cell.greaterThan],
 				suggestions: [...cell.suggestion]
-
 			}
 		})
 	}
@@ -239,7 +250,6 @@ export class Futoshiki {
 
 		// Store the solution values.
 		this.save('solution')
-		// Make an output
 		this._generateSteps['solution'] = this.toHtml()
 
 		// Make a first initialisation (and save it to "init" key)
@@ -251,7 +261,6 @@ export class Futoshiki {
 			this._generateInit()
 			initLoop++
 		}
-		// console.log(`Generation: number of initial loops = ${initLoop}`)
 
 		// Restore the before solving.
 		// this.restore('init')
@@ -276,27 +285,26 @@ export class Futoshiki {
 
 		// Store the solve steps.
 		if (init) {
-			this._solveSteps = []
-			this._solveSteps.push(this.toHtml())
+			// Reset the solve steps
+			this._solveSteps = [this.toHtml()]
+
+			// Set the new guess ID
+			// this._guessId = 0
+
+			// Set all suggestion to default.
+			this._initSolveSugestion()
+
+			// Number of found solution
+			this._solveSolutions = 0
 		}
 
-		// Set all suggestion to default.
-		this._initSolveSugestion()
-
-		// First resolution (using "difficulty 1")
-		let solved = this._solveLoop(0)
-
-		if (solved) {
-			return true
-		}
-
-		// The Futoshiki is not yet solved. We need to make some guesses.
-		solved = this._solveWithGuess(2)
-
-		return solved
+		return this._solveLoop(0)
 	}
 
-	isSolved(): { result: boolean, contradictions: string[] } {
+	isSolved(): {
+		result: boolean,
+		contradictions: string[]
+	} {
 		const errors = this._checkForContradictions()
 
 		return {
@@ -327,7 +335,6 @@ export class Futoshiki {
 			delete this._saves['save_temp']
 		}
 
-
 		return result
 	}
 
@@ -336,8 +343,8 @@ export class Futoshiki {
 		this._constrains = {}
 		this._solveSteps = []
 		this._generateSteps = {}
-		this._guessId = 0
 		this._saves = {}
+
 		// Build the main futoshiki variable
 		for (let row = 0; row < this._size; row++) {
 			for (let col = 0; col < this._size; col++) {
@@ -358,16 +365,14 @@ export class Futoshiki {
 			}
 			cell.greaterThan.forEach(cellKey => {
 				if (Math.random() < ratio) {
-					cell.removeGreaterThan(cellKey)
-					this._futoshiki[cellKey].removeLesserThan(cell.cellKey)
+					cell.removeGreaterThan(this._futoshiki[cellKey])
 					numberOfRemovedItems++
 				}
 			})
 
 			cell.lesserThan.forEach(cellKey => {
 				if (Math.random() < ratio) {
-					cell.removeLesserThan(cellKey)
-					this._futoshiki[cellKey].removeGreaterThan(cell.cellKey)
+					cell.removeLesserThan(this._futoshiki[cellKey])
 					numberOfRemovedItems++
 				}
 			})
@@ -377,40 +382,66 @@ export class Futoshiki {
 		// console.log('Removed items: ', numberOfRemovedItems)
 	}
 
+	private _getCellsWithValues(): FutoshikiCell[] {
+		return this.cells
+			.filter(cell => cell.default !== null || cell.lesserThan.length > 0 || cell.greaterThan.length > 0)
+	}
+
 	private _generateOptimize(): boolean {
-		// Get a random cell with any value.
-		const cellsWithValues: FutoshikiCell[] = shuffleArray(
-			this.cells
-				.filter(cell =>
-					cell.default !== null ||
-					cell.lesserThan.length > 0 ||
-					cell.greaterThan.length > 0
-				)
-		)
+		// Go through each cell with a value or a constraint
+		// try to remove this item and see if it can still be solved.
+		// if solve===true, make a new optimization
+		// it solve===false, mark it as excluded and continue optimization.
 
-		cellsWithValues.forEach((cell) => {
-			// Loop over each existing values and try to remove it.
-			const toRemove: (number | string)[] = shuffleArray(
-				[cell.default, ...cell.lesserThan, ...cell.greaterThan]
-			).filter(x => x !== null)
+		// Save before trying to optimize.
+		this.save(`optimize`)
 
-			toRemove.forEach(item => {
-				// Save before trying to optimize.
-				this.save(`optimize`)
+		console.log(this.code)
 
-				if (typeof item === "string") {
-					// It's a greater or lesser value
-					this._futoshiki[cell.cellKey].removeLesserThan(item)
-					this._futoshiki[item].removeGreaterThan(cell.cellKey)
-					this._futoshiki[item].removeLesserThan(cell.cellKey)
+		// Get all cells with a particular value
+		let cellsWithValues: FutoshikiCell[] = this._getCellsWithValues(),
+			valuesToTest: string[] = []
 
-				} else if (typeof item === "number") {
-					// It's a value
-					this._futoshiki[cell.cellKey].default = null
-				}
-				return this.isSolvable(`optimize`)
-			})
+		// Extract the values in a key list
+		// cellKey@value
+		cellsWithValues.forEach(cell => {
+			let items: string[] = [cell.default, ...cell.lesserThan]
+				.filter(x => x !== null)
+				.map(x => `${cell.cellKey}@${x}`)
+
+			valuesToTest = valuesToTest.concat(...items)
 		})
+
+		// Randomize the list
+		valuesToTest = shuffleArray(valuesToTest)
+
+		valuesToTest.forEach(keyValue => {
+			console.log(keyValue)
+			const [key, value] = keyValue.split('@')
+
+			// Save the optimize test.
+			this.save(`optimize-test-${keyValue}`)
+
+			// Get the cell
+			const cell = this._futoshiki[key]
+
+			// Remove the value.
+			if (value.includes(':')) {
+				// It's a greater/lesser value
+				cell.removeGreaterThan(this._futoshiki[value])
+				cell.removeLesserThan(this._futoshiki[value])
+			} else {
+				// It's a number
+				this._futoshiki[cell.cellKey].default = null
+			}
+
+			// Check if it's solvable
+			// If it is solved, keep the modification
+			// if it is unsolvable, restore the modification
+			this.isSolvable(`optimize-test-${keyValue}`)
+
+		})
+
 		return false
 
 	}
@@ -419,10 +450,9 @@ export class Futoshiki {
 		// Init the values
 		this.cells.forEach(cell => cell.reset)
 
-		// Fill the Futoshiki with values
+		// Fill the Index with values
 		// - for a cell, find all previous cells (left and above) and remove the availability.
-		let pos = 0,
-			maxBacktracking = 0
+		let pos = 0, maxBacktracking = 0
 		while (pos < this._size && maxBacktracking < 500) {
 			this.getCellsInARow(pos).forEach(cell => {
 				if (cell.default === null) {
@@ -481,74 +511,106 @@ export class Futoshiki {
 		}
 	}
 
-	private _solveWithGuess(numberOfSuggestion): boolean {
+	private _solveWithGuess(numberOfSuggestion: number): boolean {
 		// Find the first cell with <numberOfSuggestion> suggestion and choose the first and check until there is a contradiction
 		const guessCells = this.cells.filter(cell => cell.suggestion.length === numberOfSuggestion)
 		let solutionsCount = 0
 
 		// A corresponding cell (with the correct number of suggestion) has been found.
+		let guessSteps = 0
 		if (guessCells.length > 0) {
-			// Store the cells suggestions
-			this._guessId++
-			this.cells.forEach(cell => cell.guessStore(this._guessId))
-			// Grab the first correspondind cell
+			// Grab the first corresponding cell
 			const guessCell = guessCells[0]
 
 			// Go through each remaining solution and try to
 			// 1. find a contradiction
 			// 2. determine as unresolvable
 			// 3. find a solution.
-			// Test the result with the first suggestion
-			this.generateSteps[`guess-0`] = this.toHtml()
+
+			// Make steps.
+			this.generateSteps[`guess-${guessCell.cellKey}`] = this.toHtml()
+
+			// Save the futoshiki
+			this.save(`guess-${guessCell.cellKey}`)
+
 			guessCell.suggestion.forEach(suggestion => {
 				// Restore the guesses.
-				this.cells.forEach(cell => cell.guessRestore(this._guessId))
+				this.restore(`guess-${guessCell.cellKey}`)
+				this.generateSteps[`guess-restore-${guessCell.cellKey}-${suggestion}`] = this.toHtml()
 
 				// Set the suggestion
 				this.futoshiki[guessCell.cellKey].value = suggestion
 
 				// Try to solve using the normal way.
 				try {
-					let solved = this._solveLoop(numberOfSuggestion)
+					let solved = this._solveLoop()
+					// let solved = this._solveLoop(numberOfSuggestion)
 					if (solved) {
 						solutionsCount++
 					}
 				} catch (error) {
 				}
 
+
+				guessSteps++
+				this.generateSteps[`guess-${guessCell.cellKey}-${suggestion}`] = this.toHtml()
 			})
+
+			this.restore(`guess-${guessCell.cellKey}`)
 		}
+
 
 		return solutionsCount === 1
 	}
 
 	// @ts-ignore
 	private _solveLoop(iteration?: number): boolean {
-		let wasModified = true,
-			loopCount: number = 0
+		// There is already more than one solution. It is not solvable
+		if (this._solveSolutions > 1) {
+			return false
+		}
+
+		let wasModified = true, loopCount: number = 0,
+			check: string = this._solveToString()
 
 		while (wasModified && loopCount < 10000) {
-			// Build the "checking string"
-			const check = this._solveToString()
-
 			// For every known value, remove the suggestion in row and col
 			this._solveReduceSuggestionByValue()
 
 			// For every cell with a greater / lower than other cell, modify the suggestion.
-			this._solveReduceSuggestionByAdjacent()
-			this._solveReduceSuggestionByValue()
+			if (this._solveReduceSuggestionByAdjacent()) {
+				// Clean every values, only if there where any modifications.
+				this._solveReduceSuggestionByValue()
+			}
 
 			// On a row or a column, check if a suggestion value is only in one cell.
-			this._solveFindOrphanValueInSuggestion(this.rows)
-			this._solveReduceSuggestionByValue()
-			this._solveFindOrphanValueInSuggestion(this.cols)
-			this._solveReduceSuggestionByValue()
+			if (this._solveFindOrphanValueInSuggestion(this.rows)) {
+				this._solveReduceSuggestionByValue()
+			}
+			if (this._solveFindOrphanValueInSuggestion(this.cols)) {
+				this._solveReduceSuggestionByValue()
+			}
 
-			wasModified = check !== this._solveToString()
+			// Build the "checking string"
+			const checkCurrent = this._solveToString()
+			wasModified = checkCurrent !== check
+
+			// Store the current check status
+			check = checkCurrent
 			loopCount++
 		}
 
-		return this.isSolved().result
+		// A solution is found
+		if (this.isSolved().result) {
+			this._solveSolutions++
+
+			this.generateSteps[`solution-${this._solveSolutions}`] = this.toHtml()
+			return this._solveSolutions === 1
+		} else {
+			// The Index is not yet solved. We need to make some guesses.
+			return this._solveWithGuess(2)
+		}
+
 	}
 
 	private _solveToString(): string {
@@ -643,19 +705,19 @@ export class Futoshiki {
 	}
 
 	private _solveReduceSuggestionByAdjacent() {
+		let changes = false
 		for (let cell of this.cells) {
 			this.getAdjacentCells(cell)
 				.forEach(c => {
 					if (cell.lesserThan.includes(c.cellKey)) {
 						// Remove the lowest suggestion
-						cell.removeSuggestionGreaterOrEqualTo(c.greatestSuggestion)
+						changes = changes && cell.removeSuggestionGreaterOrEqualTo(c.greatestSuggestion)
 					}
 					if (cell.greaterThan.includes(c.cellKey)) {
-						cell.removeSuggestionLesserOrEqualTo(c.lowestSuggestion)
+						changes = changes && cell.removeSuggestionLesserOrEqualTo(c.lowestSuggestion)
 					}
 
-
-					c.simplifySuggestion()
+					changes = changes && c.simplifySuggestion()
 				})
 		}
 
@@ -665,15 +727,21 @@ export class Futoshiki {
 		if (hasContradictions.length > 0) {
 			throw hasContradictions
 		}
+
+		return changes
 	}
 
-	private _solveFindOrphanValueInSuggestion(linesOfCells: FutoshikiCell[][]) {
+	private _solveFindOrphanValueInSuggestion(linesOfCells: FutoshikiCell[][]): boolean {
 		// Detect if there was a modification
+		let changes = false
 
 		// For each line, find cells where a suggestion is the only place.
 		linesOfCells.forEach(lineCells => {
-			let suggestionCount: { [key: number]: number } = {},
-				dualCount: { [key: string]: number } = {}
+			let suggestionCount: {
+				[key: number]: number
+			} = {}, dualCount: {
+				[key: string]: number
+			} = {}
 
 			lineCells.forEach(cell => {
 				// Sort the suggestion
@@ -688,7 +756,7 @@ export class Futoshiki {
 					}
 				})
 
-				// Detect dual suggestions
+				// Detect dual suggestion
 				if (cell.suggestion.length === 2) {
 					const key = cell.suggestion.join(",")
 					dualCount[key] = (dualCount[key] ?? 0) + 1
@@ -702,6 +770,7 @@ export class Futoshiki {
 					lineCells.forEach(cell => {
 						if (cell.suggestion.includes(+value)) {
 							cell.value = +value
+							changes = true
 						}
 					})
 				}
@@ -713,9 +782,9 @@ export class Futoshiki {
 					// These two values are only possible for the two cells. Remove the values from other cells.
 					let values = key.split(',').map(x => +x)
 					lineCells.forEach(cell => {
-						if (!(cell.suggestion.length === 2 && key === cell.suggestion.join(","))
-						) {
+						if (!(cell.suggestion.length === 2 && key === cell.suggestion.join(","))) {
 							values.forEach(value => cell.removeSuggestion(value))
+							changes = true
 						}
 					})
 				}
@@ -724,6 +793,7 @@ export class Futoshiki {
 
 		this._solveSteps.push(this.toHtml())
 
+		return changes
 	}
 
 	private suggestionDiv(col: number, row: number): string {
@@ -793,12 +863,7 @@ export class Futoshiki {
 	}
 
 	private getAdjacentCells(refCell: FutoshikiCell): FutoshikiCell[] {
-		return [
-			this.getCellAbove(refCell),
-			this.getCellBelow(refCell),
-			this.getCellLeft(refCell),
-			this.getCellRight(refCell)
-		].filter(c => c !== null)
+		return [this.getCellAbove(refCell), this.getCellBelow(refCell), this.getCellLeft(refCell), this.getCellRight(refCell)].filter(c => c !== null)
 	}
 
 	private makeCellKey(col: number, row: number): string {
@@ -814,10 +879,7 @@ export class Futoshiki {
 		reverse: boolean,
 		sign: CONSTRAINT_VALUES
 	} {
-		if (
-			(rowA < rowB) ||
-			(rowA === rowB && colA < colB)
-		) {
+		if ((rowA < rowB) || (rowA === rowB && colA < colB)) {
 			return {
 				key: `${this.makeCellKey(colA, rowA)}_${this.makeCellKey(colB, rowB)}`,
 				reverse: false,
@@ -834,6 +896,21 @@ export class Futoshiki {
 }
 
 class FutoshikiCell {
+	private _guesses: {
+		[key: number]: {
+			value: number,
+			suggestions: number[]
+		}
+	}
+	private _size: number
+	private _col: number
+	private _row: number
+	private _default: number
+	private _value: number
+	private _suggestion: number[]
+	private _greaterThan: string[]
+	private _lesserThan: string[]
+
 	constructor(col: number, row: number, size: number, dftValue: number) {
 		this._col = col
 		this._row = row
@@ -844,33 +921,26 @@ class FutoshikiCell {
 		this._default = dftValue ? dftValue : null
 	}
 
-	private _guesses: {
-		[key: number]: { value: number, suggestions: number[] }
-	}
-
-	get guesses(): { [p: number]: { value: number; suggestions: number[] } } {
+	get guesses(): {
+		[p: number]: {
+			value: number;
+			suggestions: number[]
+		}
+	} {
 		return this._guesses;
 	}
-
-	private _size: number
 
 	get size(): number {
 		return this._size;
 	}
 
-	private _col: number
-
 	get col(): number {
 		return this._col;
 	}
 
-	private _row: number
-
 	get row(): number {
 		return this._row;
 	}
-
-	private _default: number
 
 	get default(): number {
 		return this._default;
@@ -879,8 +949,6 @@ class FutoshikiCell {
 	set default(value: number) {
 		this._default = value;
 	}
-
-	private _value: number
 
 	get value(): number {
 		if (this._default !== null) {
@@ -897,8 +965,6 @@ class FutoshikiCell {
 		return this._value
 	}
 
-	private _suggestion: number[]
-
 	get suggestion(): number[] {
 		return this._suggestion;
 	}
@@ -907,8 +973,6 @@ class FutoshikiCell {
 		this._suggestion = value;
 	}
 
-	private _greaterThan: string[]
-
 	get greaterThan(): string[] {
 		return this._greaterThan;
 	}
@@ -916,8 +980,6 @@ class FutoshikiCell {
 	set greaterThan(value: string[]) {
 		this._greaterThan = value;
 	}
-
-	private _lesserThan: string[]
 
 	get lesserThan(): string[] {
 		return this._lesserThan;
@@ -955,6 +1017,14 @@ class FutoshikiCell {
 		return null
 	}
 
+	get lesserThanCode(): string {
+		return this.lesserThan.map(lt => {
+			const [col, row] = lt.split(':')
+
+			return `[${this.col},${this.row},${col},${row}]`
+		}).join(",")
+	}
+
 	guessStore(id: number) {
 		this._guesses[id] = {
 			value: this.userValue,
@@ -989,17 +1059,21 @@ class FutoshikiCell {
 		this._lesserThan.push(cellKey)
 	}
 
-	removeGreaterThan(cellKey: string) {
-		const idx = this._greaterThan.indexOf(cellKey)
+	removeGreaterThan(cell: FutoshikiCell) {
+		const idx = this._greaterThan.indexOf(cell.cellKey)
 		if (idx !== -1) {
 			this._greaterThan.splice(idx, 1)
+			// Remove the corresponding value.
+			cell.removeLesserThan(this)
 		}
 	}
 
-	removeLesserThan(cellKey: string) {
-		const idx = this._lesserThan.indexOf(cellKey)
+	removeLesserThan(cell: FutoshikiCell) {
+		const idx = this._lesserThan.indexOf(cell.cellKey)
 		if (idx !== -1) {
 			this._lesserThan.splice(idx, 1)
+			// Remove the corresponding value
+			cell.removeGreaterThan(this)
 		}
 	}
 
@@ -1046,9 +1120,7 @@ class FutoshikiCell {
 	}
 
 	hasValueOrConstrain(): boolean {
-		return this.value !== null ||
-			this.lesserThan.length > 0 ||
-			this.greaterThan.length > 0
+		return this.value !== null || this.lesserThan.length > 0 || this.greaterThan.length > 0
 	}
 
 	removeSuggestionGreaterOrEqualTo(value: number): boolean {
@@ -1069,17 +1141,19 @@ class FutoshikiCell {
 		return this._suggestion.length !== length
 	}
 
-	simplifySuggestion() {
+	simplifySuggestion(): boolean {
 		if (this._suggestion.length === 1) {
 			this.value = this._suggestion[0]
 			this._suggestion = []
+			return true
 		}
+
+		return false
 	}
 }
 
 enum CONSTRAINT_VALUES {
-	greater = "greater-than",
-	lesser = "lesser-than"
+	greater = "greater-than", lesser = "lesser-than"
 }
 
 function randomArray(arr: any[], number?: number): any[] {
