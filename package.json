@@ -1,35 +1,47 @@
 {
-	"name": "pigames",
-	"version": "0.1.18",
-	"description": "games for my website",
-	"repository": "https://github.com/basilgass/pi-game",
-	"license": "MIT",
-	"keywords": [],
-	"scripts": {
-		"build": "vite build",
-		"dev": "vite serve demo"
-	},
-	"devDependencies": {
-		"@eslint/js": "^9.15.0",
-		"@types/eslint__js": "^8.42.3",
-		"eslint": "^9.15.0",
-		"eslint-config-prettier": "^9.1.0",
-		"jsdom": "^25.0.1",
-		"prettier": "^3.4.1",
-		"ts-node": "^10.9.2",
-		"typedoc": "^0.27.1",
-		"typescript": "^5.7.2",
-		"vite": "^6.0.1",
-		"vite-plugin-dts": "^4.3.0",
-		"vitest": "^2.1.6"
-	},
-	"files": [
-		"build/main",
-		"build/module",
-		"!**/*.spec.*",
-		"!**/*.json",
-		"CHANGELOG.md",
-		"LICENSE",
-		"README.md"
-	]
+  "name": "pigames",
+  "version": "0.1.18",
+  "description": "games for my website",
+  "license": "MIT",
+  "keywords": [],
+  "type": "module",
+  "main": "dist/pigames.js",
+  "module": "dist/pigames.js",
+  "types": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/pigames.js",
+      "require": "./dist/pigames.js"
+    }
+  },
+  "files": [
+    "dist",
+    "types"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/basilgass/PiGames.git"
+  },
+  "scripts": {
+    "dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "test": "vitest",
+    "build": "tsc --p ./tsconfig-build.json && vite build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/eslint__js": "^8.42.3",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "^4.3.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitepress": "^1.6.4",
+    "vitest": "^5.1.1",
+    "vue": "^3.5.46"
+  }
 }

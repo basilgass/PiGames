@@ -1,0 +1,13 @@
+---
+layout: home
+hero:
+  name: PiGames
+  tagline: Logique de jeux en TypeScript, sans framework
+features:
+  - title: Futoshiki
+    details: Générateur et solveur
+    link: /games/futoshiki/
+  - title: Hanji
+    details: Générateur et solveur
+    link: /games/hanji/
+---

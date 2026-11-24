@@ -14,6 +14,7 @@ export class FutoshikiCell {
 		this.#size = size
 
 		this.reset()
+		this.#isGiven = false
 		if (value !== undefined) {
 			this.#values = [value]
 			this.#isGiven = true
@@ -46,7 +47,7 @@ export class FutoshikiCell {
 		this.#isGiven = value;
 	}
 
-	get value(): number {
+	get value(): number | null{
 		if (this.#isGiven) {
 			return this.#values[0]
 		}
@@ -54,12 +55,17 @@ export class FutoshikiCell {
 		return this.#values.length === 1 ? this.#values[0] : null
 	}
 
-	set value(value: number) {
+	set value(value: number | null) {
 		if (this.#isGiven) throw new Error("The value is given and cannot be changed")
 
 		if (this.#values.length === 1 && this.#values[0] === value) return
 
-		this.#values = [value]
+		if(value===null) {
+			this.setToNull()
+		}else{
+			this.#values = [value]
+		}
+
 		this.#isDirty = true
 	}
 

@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {Futoshiki} from "../src";
-import {FutoshikiSolver} from "../src/Futoshiki/FutoshikiSolver";
+import {FutoshikiSolver} from "../src/futoshiki/FutoshikiSolver";
 
 function valid3x3() {
 	const F = new Futoshiki(3)

@@ -1,4 +1,4 @@
 
 export * from "./HelpersFunction"
 
-export * from "./Futoshiki/Futoshiki";
+export * from "./futoshiki/futoshiki";
