@@ -16,9 +16,6 @@ export default defineConfig({
 		sourcemap: true,
 		emptyOutDir: true,
 	},
-	plugins: [
-		vue()
-	],
 	test: {
 		environment: "jsdom",
 	}

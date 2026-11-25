@@ -1,16 +1,17 @@
-export type CellDirection = "top"|"bottom"|"left"|"right"
-export type FutoshikiInequalityType = '<'|'>'|null
+export type CellDirection = "top" | "bottom" | "left" | "right"
+export type FutoshikiInequalityType = '<' | '>' | null
 
-export interface FutoshikiCell{
+export interface FutoshikiCellView {
     row: number,        // row id
     col: number,        // column id
     value: number,      // the real value
-    locked: boolean     // it's a given value - cannot be changed
-    candidate: number|null,  // the value given by the user
-    suggestion: number[]// list of suggestions
-    inequality: Record<CellDirection, {
-        value: FutoshikiInequalityType,
-        visible: boolean
-    }>
+    given: number | null,  // the value given by the user
+    right: FutoshikiInequalityType,
+    bottom: FutoshikiInequalityType
 }
 
+export interface FutoshikiPuzzle {
+    size: number,
+    givens: number[][],
+
+}
