@@ -4,7 +4,7 @@ import {Futoshiki} from "../src/futoshiki/futoshiki"
 // Texts are built from arrays of lines: trailing spaces are not preserved by every editor.
 const text = (...lines: string[]) => lines.join('\n')
 
-const values = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.value))
+const givenGrid = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.given))
 const rights = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.right))
 const bottoms = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.bottom))
 
@@ -18,9 +18,9 @@ function checkAgainst(f: Futoshiki, solution: number[][]) {
     let signs = 0
 
     f.grid.forEach((row, r) => row.forEach((cell, c) => {
-        if (cell.value !== 0) {
+        if (cell.given !== 0) {
             givens++
-            expect(cell.value, `given at (${r},${c})`).toBe(solution[r][c])
+            expect(cell.given, `given at (${r},${c})`).toBe(solution[r][c])
         }
         if (cell.right !== null) {
             signs++
@@ -48,7 +48,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
         ))
 
         expect(f.size).toBe(3)
-        expect(values(f)).toEqual([
+        expect(givenGrid(f)).toEqual([
             [0, 2, 0],
             [0, 3, 0],
             [3, 1, 0]
@@ -96,7 +96,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
         ))
 
         expect(f.size).toBe(5)
-        expect(values(f)).toEqual([
+        expect(givenGrid(f)).toEqual([
             [0, 0, 0, 0, 0],
             [3, 0, 4, 2, 0],
             [1, 0, 0, 0, 4],
@@ -158,9 +158,9 @@ describe('Futoshiki.parse - valid puzzles', () => {
         ))
 
         expect(f.size).toBe(9)
-        expect(values(f)[0][0]).toBe(8)
-        expect(values(f)[1]).toEqual([0, 0, 0, 0, 8, 0, 0, 4, 9])
-        expect(values(f)[8][4]).toBe(3)
+        expect(givenGrid(f)[0][0]).toBe(8)
+        expect(givenGrid(f)[1]).toEqual([0, 0, 0, 0, 8, 0, 0, 4, 9])
+        expect(givenGrid(f)[8][4]).toBe(3)
         expect(f.grid[0][1].right).toBe('<')
         expect(f.grid[0][2].right).toBe('>')
         expect(f.grid[0][7].right).toBe('>')
@@ -169,8 +169,15 @@ describe('Futoshiki.parse - valid puzzles', () => {
     })
 
     test('parses a 1x1', () => {
-        expect(values(new Futoshiki().parse('1'))).toEqual([[1]])
-        expect(values(new Futoshiki().parse('_'))).toEqual([[0]])
+        expect(givenGrid(new Futoshiki().parse('1'))).toEqual([[1]])
+        expect(givenGrid(new Futoshiki().parse('_'))).toEqual([[0]])
+    })
+
+    test('stores the digits as givens and leaves the solution unknown', () => {
+        const f = new Futoshiki().parse(text('1<2', '   ', '_ _'))
+
+        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
+        expect(f.grid.flat().every(cell => cell.value === 0)).toBe(true)
     })
 })
 
@@ -180,14 +187,14 @@ describe('Futoshiki.parse - input format', () => {
     test('accepts CRLF line endings', () => {
         const f = new Futoshiki().parse(lines.join('\r\n'))
 
-        expect(values(f)).toEqual([[1, 2], [0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
     test('accepts lines whose trailing spaces were removed', () => {
         const f = new Futoshiki().parse(text('1<2', '^', '_ _'))
 
-        expect(values(f)).toEqual([[1, 2], [0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
@@ -201,7 +208,7 @@ describe('Futoshiki.parse - input format', () => {
         const f = new Futoshiki().parse(text('1<2', '   ', '_ _'))
         f.parse(text('_ _', '   ', '_ _'))
 
-        expect(values(f)).toEqual([[0, 0], [0, 0]])
+        expect(givenGrid(f)).toEqual([[0, 0], [0, 0]])
         expect(rights(f)).toEqual([[null, null], [null, null]])
     })
 })
@@ -215,20 +222,20 @@ describe('Futoshiki.parse - invalid input', () => {
         expect(() => new Futoshiki().parse(text('1<2 ', '   ', '_ _'))).toThrow(/at most 3/)
     })
 
-    test('rejects a value above the grid size', () => {
-        expect(() => new Futoshiki().parse(text('1<5', '   ', '_ _'))).toThrow(/value must be an integer between 1 and 2/)
+    test('rejects a given above the grid size', () => {
+        expect(() => new Futoshiki().parse(text('1<5', '   ', '_ _'))).toThrow(/given must be an integer between 1 and 2/)
     })
 
-    test('rejects 0 as a value', () => {
-        expect(() => new Futoshiki().parse(text('0<2', '   ', '_ _'))).toThrow(/value must be an integer/)
+    test('rejects 0 as a given', () => {
+        expect(() => new Futoshiki().parse(text('0<2', '   ', '_ _'))).toThrow(/given must be an integer/)
     })
 
     test('rejects a character that is not a digit in a cell', () => {
-        expect(() => new Futoshiki().parse(text('x<2', '   ', '_ _'))).toThrow(/value must be an integer/)
+        expect(() => new Futoshiki().parse(text('x<2', '   ', '_ _'))).toThrow(/given must be an integer/)
     })
 
     test('rejects a space in a cell (empty cells are "_")', () => {
-        expect(() => new Futoshiki().parse(text('  2', '   ', '_ _'))).toThrow(/value must be an integer/)
+        expect(() => new Futoshiki().parse(text('  2', '   ', '_ _'))).toThrow(/given must be an integer/)
     })
 
     test('rejects "^" or "v" on a horizontal line', () => {
@@ -314,7 +321,7 @@ describe('Futoshiki.parse - error position', () => {
     test('gives the reason without the error class name', () => {
         const message = errorOf(text('1 5', '   ', '_ _')).message
 
-        expect(message).toContain('value must be an integer between 1 and 2')
+        expect(message).toContain('given must be an integer between 1 and 2')
         expect(message).not.toContain('RangeError')
     })
 

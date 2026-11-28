@@ -1,4 +1,5 @@
 import {validateSize} from "./validate";
+import {bits} from "./bits";
 
 export function fillGrid(size: number): number[][] {
     validateSize(size, 1, 20)
@@ -18,10 +19,7 @@ export function fillGrid(size: number): number[][] {
         const used = rowMask[row] | colMask[col]
 
         // get all candidates available for this cell
-        const candidates: number[] = []
-        for (let v = 1; v <= size; v++) {
-            if (!(used & (1 << v))) candidates.push(v)
-        }
+        const candidates = bits.values(bits.complement(used, size))
 
         // Shuffle the candidates values
         for (let i = candidates.length - 1; i > 0; i--) {
@@ -31,16 +29,15 @@ export function fillGrid(size: number): number[][] {
 
         for (const v of candidates) {
             // mark the value as used and place it.
-            const bit = 1 << v
-            rowMask[row] |= bit
-            colMask[col] |= bit
+            rowMask[row] = bits.add(rowMask[row], v)
+            colMask[col] = bits.add(colMask[col], v)
             grid[row][col] = v
 
             if (place(index + 1)) return true
 
             // dead end further on - undo this choice (backtrack)
-            rowMask[row] ^= bit
-            colMask[col] ^= bit
+            rowMask[row] = bits.remove(rowMask[row], v)
+            colMask[col] = bits.remove(colMask[col], v)
         }
 
         return false
