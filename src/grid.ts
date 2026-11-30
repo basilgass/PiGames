@@ -11,6 +11,49 @@ export function forEach2D<T>(
     }
 }
 
+export function forEachInColumn<T>(
+    grid: ReadonlyGrid<T>,
+    col: number,
+    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void): void {
+    for (let row = 0; row < grid.length; row++) {
+        if (grid[row][col] === undefined) throw new Error(`The col ( ${col} ) is in the correct range.`)
+        callback(grid[row][col], row, col, grid)
+    }
+}
+
+export function forEachInRow<T>(
+    grid: ReadonlyGrid<T>,
+    row: number,
+    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void): void {
+
+    if (grid[row] === undefined) throw new Error(`The row ( ${row} ) is in the correct range.`)
+    for (let col = 0; col < grid[row].length; col++) {
+        callback(grid[row][col], row, col, grid)
+    }
+}
+
+export function forEachInOrthogonal<T>(
+    grid: ReadonlyGrid<T>,
+    row: number, col: number,
+    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void,
+    includeSelf?: boolean): void {
+
+    const arr: T[] = []
+    if (includeSelf) callback(grid[row][col], row, col, grid)
+
+    // Work on the column
+    for (let i = 0; i < grid.length; i++) {
+        if (i === row) continue
+        callback(grid[i][col], i, col, grid)
+    }
+
+    // Work on the row
+    for (let i = 0; i < grid[row].length; i++) {
+        if (i === col) continue
+        callback(grid[row][i], row, i, grid)
+    }
+}
+
 export function map2D<T, U>(
     grid: ReadonlyGrid<T>,
     callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => U
@@ -18,6 +61,21 @@ export function map2D<T, U>(
     return grid.map((line, row) =>
         line.map((value, col) => callback(value, row, col, grid))
     )
+}
+
+interface TFilter2D<T> {row: number, col: number, value: T }
+export function filter2D<T>(
+    grid: ReadonlyGrid<T>,
+    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean
+): TFilter2D<T>[] {
+    const arr: TFilter2D<T>[] = []
+
+    forEach2D(grid, (value, row, col, grid)=>{
+        if(callback(value, row, col, grid)) arr.push({row, col, value})
+    })
+
+
+    return arr
 }
 
 export function createGrid<T>(size: number, callback: (row: number, col: number) => T): T[][] {

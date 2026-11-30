@@ -31,3 +31,9 @@ export interface FutoshikiPuzzle {
         bottom: FutoshikiInequalityType[][]
     }
 }
+
+export interface FutoshikiConfig {
+    subsets: boolean,
+    guesses: boolean,
+    maxGuesses: number
+}

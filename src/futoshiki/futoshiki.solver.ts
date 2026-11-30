@@ -1,13 +1,13 @@
-import type {FutoshikiInequalityType, FutoshikiPuzzle, RowCol} from "./futoshiki.types";
-import {createGrid, forEach2D} from "../grid";
-import {bits} from "../bits";
+import type {FutoshikiConfig, FutoshikiInequalityType, FutoshikiPuzzle, RowCol} from "./futoshiki.types"
+import {createGrid, every2D, filter2D, forEach2D, forEachInColumn, forEachInOrthogonal, forEachInRow} from "../grid"
+import {bits} from "../bits"
 
 class UnsolvableError extends Error {
     override message: string
     override cause: RowCol
 
     constructor(value: RowCol) {
-        super();
+        super()
         this.message = "Puzzle cannot be solved"
         this.cause = value
     }
@@ -26,16 +26,18 @@ interface RowColMask extends RowCol {
 export interface SolverInterface {
     solution: number[][] | null,    // Result of the puzzle
     unique: boolean,
-    ambiguousCells: RowColMask[]
+    ambiguousCells: RowColMask[],
+    unresolved: boolean
 }
 
 /**
  * Futoshiki Solver - using bit and backtracing.
  * @param puzzle
+ * @param config
  * @constructor
  */
-export function solveFutoshiki(puzzle: FutoshikiPuzzle): SolverInterface {
-    return new FutoshikiSearch(puzzle).run()
+export function solveFutoshiki(puzzle: FutoshikiPuzzle, config?: Partial<FutoshikiConfig>): SolverInterface {
+    return new FutoshikiSearch(puzzle, config).run()
 }
 
 class FutoshikiSearch {
@@ -49,13 +51,53 @@ class FutoshikiSearch {
 
     #gridQueue: { row: number, col: number, grid: number[][] }[] = []
 
-    constructor(puzzle: FutoshikiPuzzle) {
+    #counter: {
+        'propagate': number,
+        'ortho': number,
+        'inequality': number,
+        'subsets': number,
+        'guess': number,
+        'singles': number,
+        'guesses': number
+    }
+
+    #config: FutoshikiConfig
+
+    constructor(puzzle: FutoshikiPuzzle, config?: Partial<FutoshikiConfig>) {
         this.#size = puzzle.size
         this.#grid = puzzle.givens.map(row => [...row])
         this.#inequalities = puzzle.inequalities
+
+        this.#counter = {
+            'propagate': 0,
+            'ortho': 0,
+            'inequality': 0,
+            'subsets': 0,
+            'guess': 0,
+            'singles': 0,
+            'guesses': 0
+        }
+
+        this.#config = Object.assign(
+            {}, {
+                subsets: true,
+                guesses: true,
+                maxGuesses: Infinity
+            }, config
+        )
+
     }
 
     run(): SolverInterface {
+        this.#counter = {
+            'propagate': 0,
+            'ortho': 0,
+            'inequality': 0,
+            'subsets': 0,
+            'guess': 0,
+            'singles': 0,
+            'guesses': 0
+        }
 
         /* Initialize the grid
         - if given is not 0 => set it
@@ -70,6 +112,7 @@ class FutoshikiSearch {
         )
 
         // create the queue
+
         this.#queued = createGrid<boolean>(this.#size, () => false)
 
         forEach2D(this.#candidates, (value, row, col) => {
@@ -134,6 +177,10 @@ class FutoshikiSearch {
 
         } while (this.#gridQueue.length > 0 && solutionCount < 2)
 
+
+        // DONE
+        // console.table(this.#counter)
+
         return solutionCount === 1
             ? this.#uniquePuzzle(resolvedPuzzle!)
             : this.#multiplePuzzle(resolvedPuzzle!, firstAmbiguousCells)
@@ -143,7 +190,8 @@ class FutoshikiSearch {
         return {
             solution: null,
             unique: false,
-            ambiguousCells: cause
+            ambiguousCells: cause,
+            unresolved: true
         }
     }
 
@@ -151,7 +199,8 @@ class FutoshikiSearch {
         return {
             solution,
             unique: true,
-            ambiguousCells: []
+            ambiguousCells: [],
+            unresolved: false
         }
     }
 
@@ -159,21 +208,54 @@ class FutoshikiSearch {
         return {
             solution,
             unique: false,
-            ambiguousCells: cause
+            ambiguousCells: cause,
+            unresolved: false
         }
     }
 
     #validateGrid(): { result: 'resolved' | 'ambiguous' | 'contradiction', cause: RowColMask[] } {
-        try {
-            this.#propagate()
-        } catch (e) {
-            if (e instanceof UnsolvableError) {
-                // puzzle cannot be solved.
-                const {row, col} = e.cause
-                return {result: 'contradiction', cause: [{row, col, mask: 0}]}
-            } else {
-                // should not happen -> means there is a bug !
-                throw new Error('Futoshiki Solver, unknown error', {cause: e})
+
+        // Manage all values in the queue
+        let modified = true
+
+        while (modified) {
+            try {
+                modified = false
+
+                // Basic (ortho or inequality)
+                this.#propagate()
+
+                if (this.#isResolved()) {
+                    return {
+                        result: 'resolved',
+                        cause: []
+                    }
+                }
+
+                // No more in queue.
+                for (let i = 0; i < this.#size; i++) {
+                    const colModified = this.#filterSubsets(i, 'col')
+                    const rowModified = this.#filterSubsets(i, 'row')
+
+                    modified = modified || colModified || rowModified
+                }
+
+            } catch (e) {
+                if (e instanceof UnsolvableError) {
+                    // puzzle cannot be solved.
+                    const {row, col} = e.cause
+                    return {result: 'contradiction', cause: [{row, col, mask: 0}]}
+                } else {
+                    // should not happen -> means there is a bug !
+                    throw new Error('Futoshiki Solver, unknown error', {cause: e})
+                }
+            }
+
+            if (this.#isResolved()) {
+                return {
+                    result: 'resolved',
+                    cause: []
+                }
             }
         }
 
@@ -193,6 +275,251 @@ class FutoshikiSearch {
             result: 'resolved',
             cause: []
         }
+    }
+    #validateGrid2(): { result: 'resolved' | 'ambiguous' | 'contradiction' | 'unresolved', cause: RowColMask[] } {
+        let modified = true
+
+        try {
+            while (modified) {
+                // Set to not modified
+                modified = false
+
+                // for all singles, remove their value from each col/row.
+                const singleModified = this.#cleanSingles()
+                modified = modified || singleModified
+
+                if (modified) continue
+                if (this.#isResolved()) {
+                    return {
+                        result: 'resolved',
+                        cause: []
+                    }
+                }
+
+                const inequalitiesModified = this.#cleanInequalities()
+                modified = modified || inequalitiesModified
+
+                if (modified) continue
+                if (this.#isResolved()) {
+                    return {
+                        result: 'resolved',
+                        cause: []
+                    }
+                }
+
+                if (this.#config.subsets) {
+                    const subsetModified = this.#cleanSubsets()
+                    modified = modified || subsetModified
+
+                    if (modified) continue
+                    if (this.#isResolved()) {
+                        return {
+                            result: 'resolved',
+                            cause: []
+                        }
+                    }
+                }
+
+                if (this.#config.guesses) {
+                    const ambiguous: RowColMask[] = []
+                    forEach2D(this.#candidates, (mask, row, col) => {
+                        if (!bits.isSingle(mask)) ambiguous.push({row, col, mask})
+                    })
+
+                    // Basically, if here, there should be something in ambiguous
+                    if (ambiguous.length > 0) {
+                        return {
+                            result: 'ambiguous',
+                            cause: ambiguous
+                        }
+                    }
+                }
+
+                // If here - means we have done everything we can
+                // => unresolved
+                return {
+                    result: 'unresolved',
+                    cause: []
+                }
+            }
+        } catch (e) {
+            if (e instanceof UnsolvableError) {
+                // puzzle cannot be solved.
+                const {row, col} = e.cause
+                return {result: 'contradiction', cause: [{row, col, mask: 0}]}
+            } else {
+                // should not happen -> means there is a bug !
+                throw new Error('Futoshiki Solver, unknown error', {cause: e})
+            }
+        }
+
+
+        return {
+            result: 'unresolved',
+            cause: []
+        }
+    }
+
+    #setMaskClean(row: number, col: number, mask: number): boolean {
+        if (mask === 0) throw new UnsolvableError({row, col})
+        if (mask === this.#candidates[row][col]) return false
+
+        this.#candidates[row][col] = mask
+
+        if (bits.isSingle(mask)) this.#counter.singles++
+
+        return true
+    }
+
+    #cleanSingles(): boolean {
+        let modified = false
+        const singles = filter2D(this.#candidates, mask => bits.isSingle(mask))
+
+        singles.forEach(({value: mask, row, col}) => {
+            const value = bits.values(mask)[0]
+
+            forEachInOrthogonal(this.#candidates, row, col, (mask, row, col) => {
+                if (bits.has(mask, value)) {
+                    const maskModified = this.#setMaskClean(row, col, bits.remove(mask, value))
+                    modified = modified || maskModified
+                }
+            })
+
+        })
+
+        return modified
+    }
+
+    #cleanInequalities(): boolean {
+        let modified = false
+        const rightInequalities = filter2D(this.#inequalities.right, inequality => inequality !== null)
+        const bottomInequalities = filter2D(this.#inequalities.bottom, inequality => inequality !== null)
+
+        rightInequalities.forEach(({value: inequality, row, col}) => {
+            const rightModified = col < this.#size - 1 && inequality === '>'
+                ? this.#cleanInequality(row, col, row, col + 1)
+                : this.#cleanInequality(row, col + 1, row, col)
+            modified = modified || rightModified
+        })
+
+        bottomInequalities.forEach(({value: inequality, row, col}) => {
+            const bottomModified = row < this.#size - 1 && inequality === '>'
+                ? this.#cleanInequality(row, col, row + 1, col)
+                : this.#cleanInequality(row + 1, col, row, col)
+            modified = modified || bottomModified
+        })
+
+        return modified
+    }
+
+    #cleanInequality(highestRow: number, highestCol: number, lowestRow: number, lowestCol: number): boolean {
+
+        let highestMask = this.#candidates[highestRow][highestCol]
+        let lowestMask = this.#candidates[lowestRow][lowestCol]
+
+        // Remove from the highestMask everything below or equal to the lowest value from lowestMask
+        const lowest = bits.lowest(lowestMask)
+        highestMask = bits.remove(highestMask, lowest)
+        highestMask = bits.difference(highestMask, bits.below(lowest))
+
+        // Remove trom the lowestMask everything above or equal to the greatest value from highestMask
+        const highest = bits.highest(highestMask)
+        lowestMask = bits.remove(lowestMask, highest)
+        lowestMask = bits.difference(lowestMask, bits.above(highest, this.#size))
+
+        // Check if something has changed.
+        let changed = false
+        if (highestMask !== this.#candidates[highestRow][highestCol]) {
+            const localChange = this.#setMaskClean(highestRow, highestCol, highestMask)
+            changed = changed || localChange
+        }
+        if (lowestMask !== this.#candidates[lowestRow][lowestCol]) {
+            const localChange = this.#setMaskClean(lowestRow, lowestCol, lowestMask)
+            changed = changed || localChange
+        }
+
+        return changed
+
+    }
+
+    #cleanSubsets(): boolean {
+        let modified = false
+        for (let i = 0; i < this.#size; i++) {
+            const colModified = this.#cleanSubsetsDirection(i, 'col')
+            const rowModified = this.#cleanSubsetsDirection(i, 'row')
+
+            modified = modified || colModified || rowModified
+        }
+
+        return modified
+    }
+
+    #cleanSubsetsDirection(index: number, direction: 'col' | 'row'): boolean {
+        let subsetModified = false
+        let modified: boolean
+
+        const forEachIn = direction === 'col'
+            ? forEachInColumn
+            : forEachInRow
+
+        do {
+            modified = false
+            const groups = this.#groupCellsByMask(index, direction)
+                .filter(item => item.length === item.cellCount)
+
+            for (const group of groups) {
+                forEachIn(this.#candidates, index, ((mask, row, col) => {
+                    if (mask !== group.mask) {
+                        // Remove mask from value.
+                        const maskModified = this.#setMaskClean(row, col, bits.difference(mask, group.mask))
+                        modified = modified || maskModified
+                    }
+                }))
+
+                if (modified) break
+            }
+
+            subsetModified ||= modified
+        } while (modified)
+
+
+        return subsetModified
+    }
+
+    #doAmbiguous(): boolean {
+        return false
+    }
+
+    #isResolved(): boolean {
+        return every2D(this.#candidates, (mask, row, col) => {
+            if (!bits.isSingle(mask)) return false
+
+            if (!this.#checkInequality(row, col, 'col')) return false
+
+            if (!this.#checkInequality(row, col, 'row')) return false
+
+            return true
+        })
+    }
+
+    #checkInequality(row: number, col: number, direction: 'col' | 'row'): boolean {
+        const inequality = direction === 'col'
+            ? this.#inequalities.bottom[row][col]
+            : this.#inequalities.right[row][col]
+
+        if (inequality === null) return true
+        const sideRow = direction === 'col' ? row + 1 : row
+        const sideCol = direction === 'col' ? col : col + 1
+
+        const higher = inequality === '>'
+            ? bits.values(this.#candidates[row][col])[0]
+            : bits.values(this.#candidates[sideRow][sideCol])[0]
+
+        const lower = inequality === '>'
+            ? bits.values(this.#candidates[sideRow][sideCol])[0]
+            : bits.values(this.#candidates[row][col])[0]
+
+        return higher > lower
     }
 
     #guessGrid() {
@@ -216,10 +543,12 @@ class FutoshikiSearch {
             (row, col) => this.#candidates[row][col]
         )
 
+        this.#counter.guesses++
         this.#gridQueue.push({row, col, grid})
     }
 
     #popGrid() {
+        this.#counter.guess++
         // Reset queue
         this.#queue = []
         this.#queued = createGrid<boolean>(this.#size, () => false)
@@ -266,6 +595,7 @@ class FutoshikiSearch {
     }
 
     #propagate(): boolean {
+        this.#counter.propagate++
         while (this.#queue.length > 0) {
 
             const {row, col} = this.#queue.pop()!
@@ -277,10 +607,6 @@ class FutoshikiSearch {
 
             // Filter inequalities
             this.#filterInequality(row, col)
-
-            // Filter subsets
-            this.#filterSubsets(row, 'row')
-            this.#filterSubsets(col, 'col')
         }
 
         return true
@@ -288,17 +614,21 @@ class FutoshikiSearch {
 
     #setMask(row: number, col: number, mask: number): boolean {
         if (mask === this.#candidates[row][col]) return false // same mask - no change.
+
+        // Store the new mask
         this.#candidates[row][col] = mask
 
+        // The mask is null => unsolvable.
         if (mask === 0) throw new UnsolvableError({row, col})
 
+        // Enque the related cells.
         this.#enqueueRelatedCells(row, col)
 
         return true
     }
 
     #filterOrthogonal(row: number, col: number): boolean {
-
+        this.#counter.ortho++
         let mask = this.#candidates[row][col]
 
         for (let i = 0; i < this.#size; i++) {
@@ -352,7 +682,8 @@ class FutoshikiSearch {
     }
 
     #filterInequality(row: number, col: number): boolean {
-        let changed: boolean = false
+        this.#counter.inequality++
+        let changed = false
 
         // X to right
         if (this.#inequalities.right[row][col] !== null) {
@@ -404,7 +735,7 @@ class FutoshikiSearch {
         lowestMask = bits.difference(lowestMask, bits.above(highest, this.#size))
 
         // Check if something has changed.
-        let changed: boolean = false
+        let changed = false
         if (highestMask !== this.#candidates[highestRow][highestCol]) {
             const localChange = this.#setMask(highestRow, highestCol, highestMask)
             changed = changed || localChange
@@ -418,8 +749,69 @@ class FutoshikiSearch {
     }
 
     #filterSubsets(index: number, direction: 'row' | 'col'): boolean {
-        // Do something
+        this.#counter.subsets++
+        let subsetModified = false
+        let modified: boolean
 
-        return false
+        const forEachIn = direction === 'col'
+            ? forEachInColumn
+            : forEachInRow
+
+        do {
+            modified = false
+            const groups = this.#groupCellsByMask(index, direction)
+                .filter(item => item.length === item.cellCount)
+
+            for (const group of groups) {
+                forEachIn(this.#candidates, index, ((mask, row, col) => {
+                    if (mask !== group.mask) {
+                        // Remove mask from value.
+                        const maskModified = this.#setMask(row, col, bits.difference(mask, group.mask))
+                        modified = modified || maskModified
+                    }
+                }))
+
+                if (modified) break
+            }
+
+            subsetModified ||= modified
+        } while (modified)
+
+
+        return subsetModified
+    }
+
+    #groupCellsByMask(index: number, direction: 'row' | 'col') {
+
+        const cells = direction === 'row'
+            ? this.#candidates[index]
+            : this.#candidates.map(row => row[index])
+
+        const cellsGroups: Record<number, { cellCount: number, mask: number, length: number }> = {}
+        cells.forEach((mask) => {
+            if (!cellsGroups[mask]) {
+                cellsGroups[mask] = {
+                    cellCount: 0,
+                    mask,
+                    length: bits.count(mask),
+                }
+            }
+
+            cellsGroups[mask].cellCount++
+        })
+
+        const groups = Object.values(cellsGroups)
+        groups.sort((a, b) => a.mask - b.mask)
+
+        if (groups.some(item => item.length < item.cellCount)) {
+            // more than n cells shares n candidates.
+            if (direction === 'col') {
+                throw new UnsolvableError({row: 0, col: index})
+            } else {
+                throw new UnsolvableError({row: index, col: 0})
+            }
+        }
+
+        return groups
     }
 }

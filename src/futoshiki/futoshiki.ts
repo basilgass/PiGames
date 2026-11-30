@@ -1,14 +1,21 @@
-import type {CellDirection, FutoshikiCell, FutoshikiInequalityType, FutoshikiPuzzle} from "./futoshiki.types"
+import type {
+    CellDirection,
+    FutoshikiCell,
+    FutoshikiConfig,
+    FutoshikiInequalityType,
+    FutoshikiPuzzle
+} from "./futoshiki.types"
 import {fillGrid} from "../fillGrid"
 import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, map2D} from "../grid"
 import {validateInteger, validateSize} from "../validate"
+import {generateFutoshikiPuzzle} from "./futoshiki.generator"
 
 export class Futoshiki {
     #size = 0
     #cells: FutoshikiCell[][] = []
 
-    constructor(size?: number) {
-        if (size !== undefined) this.generate(size)
+    constructor(size?: number, config?: Partial<FutoshikiConfig>) {
+        if (size !== undefined) this.generate(size, config)
     }
 
     get grid(): FutoshikiCell[][] {
@@ -50,9 +57,17 @@ export class Futoshiki {
         return [...this.#cells[row]]
     }
 
-    generate(size: number): this {
-        this.#size = validateSize(size, 1, 9)
-        this.#fillGrid()
+    generate(size: number, config?: Partial<FutoshikiConfig>): this {
+        this.#size = validateSize(size, 3, 9)
+
+        this.#cells = createGrid<FutoshikiCell>(
+            this.#size,
+            (row, col) =>
+                this.#createCell(row, col, 0)
+        )
+
+        generateFutoshikiPuzzle(this, config)
+
         return this
     }
 
@@ -76,7 +91,9 @@ export class Futoshiki {
 
     setGiven(row: number, col: number, value: number): this {
         this.validateCoordinates(row, col)
-        validateInteger(value, 1, this.#size, 'given')
+
+        // accept 0 to remove the value
+        validateInteger(value, 0, this.#size, 'given')
 
         this.#cells[row][col].given = value
         return this
@@ -272,9 +289,9 @@ export class Futoshiki {
         const value = this.getCellValue(cell)
 
         // No need to do any inequality check
-        if(value === 0 ) return
+        if (value === 0) return
 
-        const bottomValue = adjacents.bottom!==null ? this.getCellValue(adjacents.bottom) : 0
+        const bottomValue = adjacents.bottom !== null ? this.getCellValue(adjacents.bottom) : 0
         if (cell.bottom !== null && adjacents.bottom !== null && bottomValue > 0) {
             const contradiction = cell.bottom === '>'
                 ? value <= bottomValue
@@ -284,7 +301,7 @@ export class Futoshiki {
             adjacents.bottom.contradiction.top = contradiction
         }
 
-        const rightValue = adjacents.right!==null ? this.getCellValue(adjacents.right) : 0
+        const rightValue = adjacents.right !== null ? this.getCellValue(adjacents.right) : 0
         if (cell.right !== null && adjacents.right !== null && rightValue > 0) {
             const contradiction = rightValue > 0 && cell.right === '>'
                 ? value <= rightValue

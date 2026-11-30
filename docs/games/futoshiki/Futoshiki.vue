@@ -3,7 +3,6 @@
 import {Futoshiki} from "../../../src"
 import FutoshikiChevron from "./FutoshikiChevron.vue"
 import {computed, reactive, ref} from "vue"
-import {solveFutoshiki} from "../../../src/futoshiki/futoshiki.solver"
 import {every2D} from "../../../src/grid"
 
 // const size = 9
@@ -18,22 +17,22 @@ import {every2D} from "../../../src/grid"
 //     .setConstraint(2, 2, '<', 'right')
 //     .setConstraint(3, 2, '>', 'right')
 //     .setConstraint(2, 3, '<', 'bottom')
+//
+// const futo = new Futoshiki()
+//     .parse(
+//         `_ _ _<_ _
+//         ^
+// 3 _ 4 2 _
+//
+// 1 _ _ _ 4
+//       v
+// _>_ 1 _ _
+//   v
+// _ _ _ _ _`)
 
-const futo = new Futoshiki()
-    .parse(
-        `_ _ _<_ _
-        ^
-3 _ 4 2 _
-
-1 _ _ _ 4
-      v
-_>_ 1 _ _
-  v
-_ _ _ _ _`)
+const futo = new Futoshiki(5 , {guesses: false, subsets: false})
 
 const grid = reactive(futo.grid)
-const solution = solveFutoshiki(futo.toPuzzle())
-
 const gridSize = 2 * futo.size - 1
 const size = futo.size
 
