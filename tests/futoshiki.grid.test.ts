@@ -104,7 +104,7 @@ describe('Futoshiki - building a puzzle by hand', () => {
             expect(line).toHaveLength(4)
             line.forEach((cell, col) => {
                 expect(cell).toEqual({
-                    row, col, value: 0, given: 0, candidate: 0, right: null, bottom: null,
+                    row, col, value: 0, given: 0, userValue: 0, right: null, bottom: null,
                     contradiction: {value: false, right: false, left: false, bottom: false, top: false}
                 })
             })
@@ -152,38 +152,38 @@ describe('Futoshiki - building a puzzle by hand', () => {
         expect(() => f.clearGiven(0, -1)).toThrow(/col must be/)
     })
 
-    test('setConstraint stores the sign on the top or left cell', () => {
+    test('setSign stores the sign on the top or left cell', () => {
         const f = new Futoshiki().emptyGrid(3)
-            .setConstraint(0, 0, '<', 'right')
-            .setConstraint(1, 2, '>', 'bottom')
+            .setSign(0, 0, '<', 'right')
+            .setSign(1, 2, '>', 'bottom')
 
         expect(f.grid[0][0].right).toBe('<')
         expect(f.grid[1][2].bottom).toBe('>')
         expect(f.grid[0][1].right).toBeNull()
     })
 
-    test('setConstraint with null removes a sign', () => {
+    test('setSign with null removes a sign', () => {
         const f = new Futoshiki().emptyGrid(3)
-            .setConstraint(0, 0, '<', 'right')
-            .setConstraint(0, 0, null, 'right')
+            .setSign(0, 0, '<', 'right')
+            .setSign(0, 0, null, 'right')
 
         expect(f.grid[0][0].right).toBeNull()
     })
 
-    test('setConstraint rejects a sign that leaves the grid', () => {
+    test('setSign rejects a sign that leaves the grid', () => {
         const f = new Futoshiki().emptyGrid(3)
 
-        expect(() => f.setConstraint(0, 2, '<', 'right')).toThrow(/end of a row/)
-        expect(() => f.setConstraint(2, 0, '<', 'bottom')).toThrow(/end of a column/)
+        expect(() => f.setSign(0, 2, '<', 'right')).toThrow(/end of a row/)
+        expect(() => f.setSign(2, 0, '<', 'bottom')).toThrow(/end of a column/)
     })
 
-    test('setConstraint rejects an invalid sign or direction', () => {
+    test('setSign rejects an invalid sign or direction', () => {
         const f = new Futoshiki().emptyGrid(3)
 
         // @ts-expect-error - invalid sign on purpose
-        expect(() => f.setConstraint(0, 0, '=', 'right')).toThrow(/Inequality sign/)
+        expect(() => f.setSign(0, 0, '=', 'right')).toThrow(/Inequality sign/)
         // @ts-expect-error - invalid direction on purpose
-        expect(() => f.setConstraint(0, 0, '<', 'left')).toThrow(/Direction must be/)
+        expect(() => f.setSign(0, 0, '<', 'left')).toThrow(/Direction must be/)
     })
 })
 

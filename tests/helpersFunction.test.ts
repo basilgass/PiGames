@@ -75,7 +75,7 @@ describe('shuffleWeighted - result', () => {
     })
 
     test('calls the weight function with each item', () => {
-        const weight = vi.fn(() => 1)
+        const weight = vi.fn((_item: string) => 1)
 
         shuffleWeighted(['x', 'y', 'z'], weight)
 

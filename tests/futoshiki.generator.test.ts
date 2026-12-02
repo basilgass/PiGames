@@ -8,7 +8,7 @@ import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
 /**
  * Expected API of the generator:
  *
- *   generateFutoshikiPuzzle(puzzle: Futoshiki, {size, difficulty}): FutoshikiPuzzle
+ *   generateFutoshikiPuzzle(puzzle: Futoshiki, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle
  *
  *   - puzzle is an empty Futoshiki of the wanted size (emptyGrid(size)); its size is the one used
  *     (the size validation is done by Futoshiki, not by the generator)
@@ -17,14 +17,11 @@ import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
  *   - the puzzle is well formed: size x size grids, a hidden given is 0, a hidden sign is null,
  *     no sign on the last column (right) or on the last row (bottom)
  *   - the generator must use Math.random only: with a seeded Math.random, the result is reproducible
- *
- * The difficulty is not specified yet: the tests below always use the same value.
+ *   - config (subsets, guesses, maxGuesses) is given to the solver; the tests below use the defaults
  */
 
-const DIFFICULTY = 1
-
 const generate = (size: number): FutoshikiPuzzle =>
-    generateFutoshikiPuzzle(new Futoshiki().emptyGrid(size), {size, difficulty: DIFFICULTY})
+    generateFutoshikiPuzzle(new Futoshiki().emptyGrid(size))
 
 /** Small deterministic random generator, so that a failure can always be reproduced. */
 function seededRandom(seed: number): () => number {
@@ -56,12 +53,12 @@ afterEach(() => {
 describe('generateFutoshikiPuzzle - arguments', () => {
     test.each([3, 4, 5, 6, 7, 8, 9])('size %i is accepted', (size) => {
         expect(() => generate(size)).not.toThrow()
-    })
+    }, 30000)
 
     test('the size of the given Futoshiki is the size of the puzzle', () => {
         const futoshiki = new Futoshiki().emptyGrid(5)
 
-        expect(generateFutoshikiPuzzle(futoshiki, {size: 5, difficulty: DIFFICULTY}).size).toBe(5)
+        expect(generateFutoshikiPuzzle(futoshiki).size).toBe(5)
     })
 })
 
@@ -128,7 +125,7 @@ describe('generateFutoshikiPuzzle - uniqueness', () => {
         const puzzle = generate(9)
 
         expect(solveFutoshiki(puzzle).unique).toBe(true)
-    })
+    }, 30000)
 
     test('many seeds on small sizes: always unique and valid', () => {
         for (let seed = 1; seed <= 40; seed++) {

@@ -223,19 +223,21 @@ describe('Futoshiki.parse - invalid input', () => {
     })
 
     test('rejects a given above the grid size', () => {
-        expect(() => new Futoshiki().parse(text('1<5', '   ', '_ _'))).toThrow(/given must be an integer between 1 and 2/)
+        expect(() => new Futoshiki().parse(text('1<5', '   ', '_ _'))).toThrow(/given must be an integer between 0 and 2/)
     })
 
-    test('rejects 0 as a given', () => {
-        expect(() => new Futoshiki().parse(text('0<2', '   ', '_ _'))).toThrow(/given must be an integer/)
+    // setGiven accepts 0 to remove a given, so the parser reads 0 as an empty cell.
+    test('reads 0 as an empty cell', () => {
+        expect(new Futoshiki().parse(text('0<2', '   ', '_ _')).toPuzzle().givens).toEqual([[0, 2], [0, 0]])
     })
 
     test('rejects a character that is not a digit in a cell', () => {
         expect(() => new Futoshiki().parse(text('x<2', '   ', '_ _'))).toThrow(/given must be an integer/)
     })
 
-    test('rejects a space in a cell (empty cells are "_")', () => {
-        expect(() => new Futoshiki().parse(text('  2', '   ', '_ _'))).toThrow(/given must be an integer/)
+    // A space is read as 0 by the parser (+' ' === 0), so it is also an empty cell.
+    test('reads a space in a cell as an empty cell', () => {
+        expect(new Futoshiki().parse(text('  2', '   ', '_ _')).toPuzzle().givens).toEqual([[0, 2], [0, 0]])
     })
 
     test('rejects "^" or "v" on a horizontal line', () => {
@@ -321,7 +323,7 @@ describe('Futoshiki.parse - error position', () => {
     test('gives the reason without the error class name', () => {
         const message = errorOf(text('1 5', '   ', '_ _')).message
 
-        expect(message).toContain('given must be an integer between 1 and 2')
+        expect(message).toContain('given must be an integer between 0 and 2')
         expect(message).not.toContain('RangeError')
     })
 

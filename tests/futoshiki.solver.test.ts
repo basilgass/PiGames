@@ -8,16 +8,21 @@ import {completePuzzle} from "./helpers/completePuzzle"
 /**
  * Expected API of the solver:
  *
- *   solveFutoshiki(puzzle: FutoshikiPuzzle): { solution, unique, ambiguousCells, unresolved }
+ *   solveFutoshiki(puzzle: FutoshikiPuzzle, config?: Partial<FutoshikiConfig>): { solution, unique, ambiguousCells, unresolved }
  *
- *   unresolved is true only when the search stopped before the end (guesses disabled or limit reached).
- *   With the default configuration it is always false: a verdict (one, several or no solution) was reached.
+ *   - no solution       : solution = null,           unique = false, unresolved = true,
+ *                         ambiguousCells = [the cell where the contradiction was found, with a mask equal to 0]
+ *   - several solutions : solution = the first found, unique = false, unresolved = false,
+ *                         ambiguousCells = the cells that the logic could not determine the first time it got
+ *                         stuck, so the cells that needed a guess (never empty, never a given); they are not
+ *                         guaranteed to change between the solutions
+ *   - one solution      : solution = that solution,  unique = true,  unresolved = false, ambiguousCells = []
+ *   - search stopped    : solution = null,           unique = false, unresolved = true,  ambiguousCells = []
+ *                         (guesses disabled while the logic is stuck, or maxGuesses reached);
+ *                         "unique" is never claimed when the search did not go to the end
  *
- *   - no solution       : solution = null,           unique = false, ambiguousCells = [the cell where the
- *                         contradiction was found, with a mask equal to 0]
- *   - several solutions : solution = the first found, unique = false, ambiguousCells = the cells where
- *                         the first two solutions found differ (never empty)
- *   - one solution      : solution = that solution,  unique = true,  ambiguousCells = []
+ *   So unresolved is true whenever no solution was found, whether the puzzle is contradictory or the search
+ *   was stopped. The two cases are told apart by ambiguousCells: one cell with a mask of 0, or empty.
  *
  * The solver must never alter the puzzle it receives.
  */
@@ -134,7 +139,7 @@ describe('solveFutoshiki - known puzzles', () => {
 })
 
 describe('solveFutoshiki - several solutions', () => {
-    test('a 2x2 grid with no constraint is ambiguous everywhere', () => {
+    test('a 2x2 grid with no clue is ambiguous everywhere', () => {
         const result = solveFutoshiki(emptyPuzzle(2))
 
         expect(result.unique).toBe(false)
@@ -149,7 +154,7 @@ describe('solveFutoshiki - several solutions', () => {
 
     test.each([
         ['a 3x3 with one given', () => puzzleOf('1 _ _', '     ', '_ _ _', '     ', '_ _ _')],
-        ['a 4x4 with no constraint', () => emptyPuzzle(4)],
+        ['a 4x4 with no clue', () => emptyPuzzle(4)],
         ['a 3x3 with a single sign', () => puzzleOf('_<_ _', '     ', '_ _ _', '     ', '_ _ _')]
     ])('reports valid ambiguous cells for %s', (_, puzzle) => {
         const p = puzzle()
@@ -230,7 +235,7 @@ describe('solveFutoshiki - puzzles built like a generator does', () => {
 })
 
 describe('solveFutoshiki - performance guard', () => {
-    test('stops at the second solution of a 9x9 grid with no constraint', () => {
+    test('stops at the second solution of a 9x9 grid with no clue', () => {
         // This grid has an astronomical number of solutions: enumerating them would never finish.
         const puzzle = emptyPuzzle(9)
         const result = solveFutoshiki(puzzle)
@@ -339,6 +344,101 @@ describe('solveFutoshiki - compared with a brute force solver', () => {
             }
 
             expectSameAnswer(puzzle, `size ${size}, seed ${seed}`)
+        }
+    }, 60000)
+})
+
+describe('solveFutoshiki - maxGuesses', () => {
+    /** A minimal puzzle (unique, no clue can be removed) that cannot be solved without any guess. */
+    function puzzleNeedingGuess(): FutoshikiPuzzle {
+        for (let seed = 1; seed <= 200; seed++) {
+            const random = seededRandom(seed)
+            const puzzle = completePuzzle(6)
+            const removals: (() => void)[] = []
+
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 6; col++) {
+                    removals.push(() => { puzzle.givens[row][col] = 0 })
+                    if (col < 5) removals.push(() => { puzzle.inequalities.right[row][col] = null })
+                    if (row < 5) removals.push(() => { puzzle.inequalities.bottom[row][col] = null })
+                }
+            }
+
+            for (const remove of shuffled(removals, random)) {
+                const before = structuredClone(puzzle)
+                remove()
+                if (!solveFutoshiki(puzzle, {guesses: false}).unique && !solveFutoshiki(puzzle).unique) {
+                    Object.assign(puzzle, before)
+                }
+            }
+
+            if (solveFutoshiki(puzzle).unique && solveFutoshiki(puzzle, {guesses: false}).unresolved) return puzzle
+        }
+
+        throw new Error('no puzzle needing a guess was found')
+    }
+
+    test('the default (no limit) gives the same answer as an explicit Infinity', () => {
+        const puzzle = puzzleNeedingGuess()
+
+        expect(solveFutoshiki(puzzle, {maxGuesses: Infinity})).toEqual(solveFutoshiki(puzzle))
+    })
+
+    test('maxGuesses 0 on a puzzle that needs a guess: not proven, never "unique"', () => {
+        const result = solveFutoshiki(puzzleNeedingGuess(), {maxGuesses: 0})
+
+        expect(result.unique).toBe(false)
+        expect(result.unresolved).toBe(true)
+    })
+
+    test('an ambiguous puzzle is never reported unique when the limit is reached', () => {
+        const result = solveFutoshiki(emptyPuzzle(4), {maxGuesses: 1})
+
+        expect(result.unique).toBe(false)
+    })
+
+    test('a puzzle solved without any guess is not affected by maxGuesses 0', () => {
+        const puzzle = completePuzzle(4)
+
+        expect(solveFutoshiki(puzzle, {maxGuesses: 0})).toEqual(solveFutoshiki(puzzle))
+    })
+
+    test('a limit large enough gives the full answer', () => {
+        const puzzle = puzzleNeedingGuess()
+
+        expect(solveFutoshiki(puzzle, {maxGuesses: 1000})).toEqual(solveFutoshiki(puzzle))
+    })
+
+    test.each([0, 1, 2, 3])('maxGuesses %i: "unique" is always true (checked with the brute force)', (maxGuesses) => {
+        for (let seed = 1; seed <= 150; seed++) {
+            const random = seededRandom(seed)
+            const size = 3 + (seed % 3)
+            const puzzle = completePuzzle(size)
+
+            for (let row = 0; row < size; row++) {
+                for (let col = 0; col < size; col++) {
+                    if (random() < 0.6) puzzle.givens[row][col] = 0
+                    if (random() < 0.5) puzzle.inequalities.right[row][col] = null
+                    if (random() < 0.5) puzzle.inequalities.bottom[row][col] = null
+                }
+            }
+
+            const result = solveFutoshiki(puzzle, {maxGuesses})
+
+            if (result.unique) {
+                expect(bruteForceSolutions(puzzle, 2), `seed ${seed}`).toHaveLength(1)
+                expect(isValidSolution(puzzle, result.solution), `seed ${seed}`).toBe(true)
+            }
+        }
+    }, 60000)
+
+    test('the generator still gives unique puzzles with a low limit', () => {
+        for (let seed = 1; seed <= 10; seed++) {
+            vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed))
+            const puzzle = new Futoshiki().generate(5, {maxGuesses: 2}).toPuzzle()
+
+            expect(solveFutoshiki(puzzle).unique, `seed ${seed}`).toBe(true)
+            expect(bruteForceSolutions(puzzle, 2), `seed ${seed}`).toHaveLength(1)
         }
     }, 60000)
 })

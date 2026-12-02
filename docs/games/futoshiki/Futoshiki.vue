@@ -12,11 +12,11 @@ import {every2D} from "../../../src/grid"
 
 // const futo = new Futoshiki()
 //     .emptyGrid(4)
-//     .setConstraint(0, 0, '<', "right")
-//     .setConstraint(1, 1, '>', 'bottom')
-//     .setConstraint(2, 2, '<', 'right')
-//     .setConstraint(3, 2, '>', 'right')
-//     .setConstraint(2, 3, '<', 'bottom')
+//     .setSign(0, 0, '<', "right")
+//     .setSign(1, 1, '>', 'bottom')
+//     .setSign(2, 2, '<', 'right')
+//     .setSign(3, 2, '>', 'right')
+//     .setSign(2, 3, '<', 'bottom')
 //
 // const futo = new Futoshiki()
 //     .parse(
@@ -30,7 +30,7 @@ import {every2D} from "../../../src/grid"
 //   v
 // _ _ _ _ _`)
 
-const futo = new Futoshiki(5 , {guesses: false, subsets: false})
+const futo = new Futoshiki(6, {guesses: true, subsets: true, maxGuesses: 5})
 
 const grid = reactive(futo.grid)
 const gridSize = 2 * futo.size - 1
@@ -38,13 +38,13 @@ const size = futo.size
 
 const selected = ref(0)
 
-function setCandidate(row: number, col: number) {
+function setUserValue(row: number, col: number) {
   if (grid[row][col].given !== 0) return
 
-  grid[row][col].candidate = selected.value
+  grid[row][col].userValue = selected.value
 
   // Check for contradiction
-  futo.validateCandidates()
+  futo.validateUserValues()
 }
 
 
@@ -92,7 +92,7 @@ function inequalityClass(row: number, col: number, direction: 'right' | 'bottom'
       ||
       (direction === 'bottom' && grid[row][col].contradiction.bottom)
   ) return inequClass
-  
+
   return ''
 }
 
@@ -114,7 +114,7 @@ function inequalityClass(row: number, col: number, direction: 'right' | 'bottom'
 						v-if="(col-1)%2===0 && (row-1)%2===0"
 						class="aspect-square w-10 border grid place-items-center"
 						:class="cellClass((row-1)/2, (col-1)/2)"
-						@click="setCandidate((row - 1) / 2, (col - 1) / 2)"
+						@click="setUserValue((row - 1) / 2, (col - 1) / 2)"
 					>
 						{{ showValue((row - 1) / 2, (col - 1) / 2) }}
 					</div>
