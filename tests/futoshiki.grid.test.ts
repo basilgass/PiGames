@@ -66,11 +66,11 @@ describe('Futoshiki - cell access', () => {
         expect(f.getColumn(2).map(c => c.given)).toEqual([3, 1, 2])
     })
 
-    test('getRow and getColumn work on a 1x1 grid', () => {
-        const f = new Futoshiki().parse('1')
+    test('getRow and getColumn work on the smallest grid, a 3x3', () => {
+        const f = new Futoshiki().parse(text('1 _ _', '     ', '_ _ _', '     ', '_ _ _'))
 
-        expect(f.getRow(0).map(c => c.given)).toEqual([1])
-        expect(f.getColumn(0).map(c => c.given)).toEqual([1])
+        expect(f.getRow(0).map(c => c.given)).toEqual([1, 0, 0])
+        expect(f.getColumn(0).map(c => c.given)).toEqual([1, 0, 0])
     })
 
     test('getRow and getColumn reject an index outside the grid', () => {
@@ -104,16 +104,17 @@ describe('Futoshiki - building a puzzle by hand', () => {
             expect(line).toHaveLength(4)
             line.forEach((cell, col) => {
                 expect(cell).toEqual({
-                    row, col, value: 0, given: 0, userValue: 0, right: null, bottom: null,
+                    row, col, given: 0, userValue: 0, userCandidates: 0, right: null, bottom: null,
                     contradiction: {value: false, right: false, left: false, bottom: false, top: false}
                 })
             })
         })
     })
 
-    test('emptyGrid rejects a size outside 1..9', () => {
-        expect(() => new Futoshiki().emptyGrid(0)).toThrow(/size must be an integer between 1 and 9/)
-        expect(() => new Futoshiki().emptyGrid(10)).toThrow(/size must be an integer between 1 and 9/)
+    test('emptyGrid rejects a size outside 3..9', () => {
+        expect(() => new Futoshiki().emptyGrid(0)).toThrow(/size must be an integer between 3 and 9/)
+        expect(() => new Futoshiki().emptyGrid(2)).toThrow(/size must be an integer between 3 and 9/)
+        expect(() => new Futoshiki().emptyGrid(10)).toThrow(/size must be an integer between 3 and 9/)
         expect(() => new Futoshiki().emptyGrid(2.5)).toThrow(/size must be an integer/)
     })
 
@@ -126,10 +127,10 @@ describe('Futoshiki - building a puzzle by hand', () => {
         expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
     })
 
-    test('setGiven does not touch the solution value', () => {
+    test('setGiven does not touch the user values', () => {
         const f = new Futoshiki().emptyGrid(3).setGiven(1, 2, 3)
 
-        expect(f.grid.flat().every(cell => cell.value === 0)).toBe(true)
+        expect(f.grid.flat().every(cell => cell.userValue === 0)).toBe(true)
     })
 
     test('setGiven accepts 0 to remove a given, rejects a value above the size and bad coordinates', () => {
@@ -188,10 +189,9 @@ describe('Futoshiki - building a puzzle by hand', () => {
 })
 
 describe('Futoshiki - generation', () => {
-    test('the constructor generates a grid only when a size is given', () => {
+    test('a new game is empty: the constructor does not generate anything', () => {
         expect(new Futoshiki().size).toBe(0)
         expect(new Futoshiki().grid).toEqual([])
-        expect(new Futoshiki(4).size).toBe(4)
     })
 
     test('generate rejects a size outside 3..9', () => {
@@ -245,11 +245,11 @@ describe('Futoshiki - toPuzzle', () => {
     })
 
     test('keeps the empty cells as 0', () => {
-        const puzzle = new Futoshiki().parse(text('_<2', '   ', '_ _')).toPuzzle()
+        const puzzle = new Futoshiki().parse(text('_<2 _', '     ', '_ _ _', '     ', '_ _ _')).toPuzzle()
 
-        expect(puzzle.givens).toEqual([[0, 2], [0, 0]])
-        expect(puzzle.inequalities.right).toEqual([['<', null], [null, null]])
-        expect(puzzle.inequalities.bottom).toEqual([[null, null], [null, null]])
+        expect(puzzle.givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(puzzle.inequalities.right).toEqual([['<', null, null], [null, null, null], [null, null, null]])
+        expect(puzzle.inequalities.bottom).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 
     test('returns n x n arrays, with no sign leaving the grid', () => {
@@ -264,12 +264,12 @@ describe('Futoshiki - toPuzzle', () => {
         expect(puzzle.inequalities.bottom[4].every(sign => sign === null)).toBe(true)
     })
 
-    test('uses the givens and never the solution', () => {
+    test('uses the givens and never the user values', () => {
         const f = new Futoshiki().emptyGrid(3)
-        f.grid.flat().forEach(cell => cell.value = 3)
+        f.grid.flat().forEach(cell => cell.userValue = 3)
         f.setGiven(0, 0, 2)
 
-        // A value stored in the cells must not appear in the puzzle, only the givens do.
+        // A value entered by the user must not appear in the puzzle, only the givens do.
         expect(f.toPuzzle().givens).toEqual([[2, 0, 0], [0, 0, 0], [0, 0, 0]])
     })
 

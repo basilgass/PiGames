@@ -1,10 +1,28 @@
-import type {FutoshikiConfig, FutoshikiInequalityType, FutoshikiPuzzle, RowCol} from "./futoshiki.types"
+import type {
+    FutoshikiConfig,
+    FutoshikiDeductionTechnique,
+    FutoshikiInequalityType,
+    FutoshikiPuzzle,
+    RowCol
+} from "./futoshiki.types"
 import {createGrid, every2D, forEach2D, forEachInColumn, forEachInOrthogonal, forEachInRow} from "../grid"
 import {bits} from "../bits"
 
 /** A cell with the mask of its candidates. */
 interface RowColMask extends RowCol {
     mask: number
+}
+
+/** A cell that the logic of the solver has found, with the value and the technique that found it. */
+export interface SolverDeduction {
+    /** The row of the cell, starting at 0. */
+    row: number,
+    /** The column of the cell, starting at 0. */
+    col: number,
+    /** The value of the cell, the same as in the solution. */
+    value: number,
+    /** The technique of the logic that found the value. */
+    technique: FutoshikiDeductionTechnique
 }
 
 /** The answer of the solver. */
@@ -24,7 +42,31 @@ export interface SolverResult {
      * with a mask of 0), or the search stopped early because guesses are disabled or `maxGuesses`
      * is reached (`ambiguousCells` is empty).
      */
-    unresolved: boolean
+    unresolved: boolean,
+    /**
+     * With the option `trackDeductions`: the cells found by the logic before the first guess, in the order they
+     * are found, each one once. They are the same with or without guesses, and the cells that are given are never
+     * listed. Empty without the option.
+     */
+    deductions: SolverDeduction[]
+    /**
+     * The number of guesses of the whole search: every time the solver was stuck and had to try the values of a
+     * cell, it counts one, in any branch. It is the same as the number of guesses needed when `unique` is true
+     * (the search then goes through the whole tree), and it stops at `maxGuesses` when the search is interrupted.
+     * 0 means that the logic alone solved the puzzle.
+     */
+    guesses: number
+    /**
+     * The level of the puzzle, from 0 to 6, given by the same search (see `rateDifficulty`):
+     * - 0: the basic logic is enough (singles, inequalities, hidden singles)
+     * - 1: the logic needs the subsets
+     * - 2 to 6: the search needs 1, 2, 3, 4, then 5 or more guesses
+     *
+     * `null` when the puzzle is not proven unique (several solutions, none, or a search stopped early).
+     * The level is the one of the search that was made: it follows the options. Without `subsets`, a puzzle that
+     * needs them is rated by its guesses, so the level is the one of the default options only with them.
+     */
+    difficultyRating: number | null
 }
 
 /** The state of a grid after the logic has been applied as far as it goes. */
@@ -70,14 +112,36 @@ class UnsolvableError extends Error {
 }
 
 /**
- * Futoshiki Solver - using bit and backtracking.
+ * Futoshiki Solver - using bit masks and backtracking.
+ *
+ * The search is complete unless the options say otherwise: the answer says whether the puzzle has exactly one
+ * solution, and `unique` is never true when the search stopped early (`guesses` off, or `maxGuesses` reached).
  *
  * @param puzzle - the puzzle to solve; it is never modified
- * @param config - the options of the search (see `FutoshikiConfig`)
- * @returns the answer of the solver: a solution, its uniqueness, and where the puzzle is ambiguous
+ * @param config - the options of the search (see `FutoshikiConfig`): `subsets`, `guesses`, `maxGuesses`,
+ * `trackDeductions`
+ * @returns the answer of the solver: a solution, its uniqueness, where the puzzle is ambiguous, and the number
+ * of guesses that the search needed
  */
 export function solveFutoshiki(puzzle: FutoshikiPuzzle, config?: Partial<FutoshikiConfig>): SolverResult {
     return new FutoshikiSearch(puzzle, config).run()
+}
+
+/**
+ * Rates a puzzle with the weakest solver that proves it unique:
+ *
+ * - 0: the basic logic is enough (singles, inequalities, hidden singles)
+ * - 1: the logic needs the subsets
+ * - 2 to 6: the search needs 1, 2, 3, 4, then 5 or more guesses (the level never goes above 6)
+ *
+ * It is the `difficultyRating` of one search, with the default options and no limit of guesses, so a hard 8x8 or
+ * 9x9 puzzle can take a few seconds.
+ *
+ * @param puzzle - the puzzle to rate; it is never modified
+ * @returns the level from 0 to 6, or `null` when the puzzle has no solution or several
+ */
+export function rateDifficulty(puzzle: FutoshikiPuzzle): number | null {
+    return solveFutoshiki(puzzle).difficultyRating
 }
 
 /**
@@ -88,11 +152,17 @@ export function solveFutoshiki(puzzle: FutoshikiPuzzle, config?: Partial<Futoshi
  * something changes. When stuck, the cell with the fewest candidates is guessed, and the other
  * values of this cell are kept on a stack to be tried later (backtracking).
  * The search stops at the second solution.
+ *
+ * With the option `trackDeductions`, the cells found by the logic are recorded, until the first guess: what is
+ * found in a branch of a guess depends on that guess, so it is never recorded.
  */
 class FutoshikiSearch {
     #size: number
+    /** The displayed values of the puzzle (0 when hidden). */
     #grid: number[][]
+    /** The signs of the puzzle, on the right and below the cells. */
     #inequalities: Inequalities
+    /** The same signs as a list, with the greater and the smaller cell, to reduce them one by one. */
     #flatInequalities: FlatInequality[]
 
     /** The candidates of every cell, as bit masks. */
@@ -105,9 +175,16 @@ class FutoshikiSearch {
     #counter: {
         /** The number of cells that have a single value in the current grid. */
         'singles': number,
+        'hiddenSingle': number,
+        'subsets': number,
         /** The number of guesses of the search. */
         'guesses': number
     }
+
+    /** The cells found by the logic before the first guess (only with the option `trackDeductions`). */
+    #deductions: SolverDeduction[] = []
+    /** The technique that is running: it is the one recorded when a cell gets a single value. */
+    #deductionTechnique: FutoshikiDeductionTechnique = 'single'
 
     #config: FutoshikiConfig
 
@@ -146,15 +223,22 @@ class FutoshikiSearch {
         this.#singlesStack = []
 
         this.#counter = {
-            'singles': 0,
-            'guesses': 0
+            singles: 0,
+            guesses: 0,
+            subsets: 0,
+            hiddenSingle: 0
         }
 
         this.#config = Object.assign(
             {}, {
                 subsets: true,
                 guesses: true,
-                maxGuesses: Infinity
+                maxGuesses: Infinity,
+                clueWeight: {
+                    values: 3,
+                    signs: 1
+                },
+                trackDeductions: false
             }, config
         )
 
@@ -167,13 +251,16 @@ class FutoshikiSearch {
     /**
      * Runs the search: reduces the grid by logic, guesses when stuck, and goes back to the
      * stacked grids until a second solution is found or nothing is left to try.
+     * The search stops at once when `maxGuesses` is reached.
      *
      * @returns the answer of the solver
      */
     run(): SolverResult {
         this.#counter = {
-            'singles': 0,
-            'guesses': 0
+            singles: 0,
+            guesses: 0,
+            subsets: 0,
+            hiddenSingle: 0
         }
 
         /* Initialize the grid
@@ -193,6 +280,8 @@ class FutoshikiSearch {
         let solutionCount = 0
         let firstAmbiguousCells: RowColMask[] = []
         let aborted = false
+
+        this.#deductions = []
 
         do {
             // On init, the gridStack is empty
@@ -226,16 +315,20 @@ class FutoshikiSearch {
                     aborted = true
                     break
                 }
+
                 // apply guess
                 this.#guessGrid()
             } else {
                 // This solution is not working.
                 if (this.#gridStack.length === 0 && solutionCount === 0) {
                     return {
-                        solution: null,
                         unique: false,
+                        unresolved: true,
+                        solution: null,
+                        deductions: this.#deductions,
                         ambiguousCells: validated.cause,
-                        unresolved: true
+                        guesses: this.#counter.guesses,
+                        difficultyRating: null
                     }
                 }
             }
@@ -245,27 +338,38 @@ class FutoshikiSearch {
 
         if (aborted) {
             return {
-                solution: null,
                 unique: false,
+                unresolved: true,
+                solution: null,
+                deductions: this.#deductions,
                 ambiguousCells: [],
-                unresolved: true
+                guesses: this.#counter.guesses,
+                difficultyRating: null
             }
         }
 
         if (solutionCount === 1) {
             return {
-                solution: solution!,
                 unique: true,
+                unresolved: false,
+                solution: solution!,
+                deductions: this.#deductions,
                 ambiguousCells: [],
-                unresolved: false
+                guesses: this.#counter.guesses,
+                difficultyRating: this.#counter.guesses>=1
+                    ? Math.min(this.#counter.guesses+1, 6)
+                    : this.#counter.subsets>0 ? 1 : 0
             }
         }
 
         return {
-            solution: solution!,
             unique: false,
+            unresolved: false,
+            solution: solution!,
+            deductions: this.#deductions,
             ambiguousCells: firstAmbiguousCells,
-            unresolved: false
+            guesses: this.#counter.guesses,
+            difficultyRating: null
         }
     }
 
@@ -298,7 +402,10 @@ class FutoshikiSearch {
                 const hiddenChange = this.#cleanHiddenSingles()
                 changed = changed || hiddenChange
 
-                if (changed) continue
+                if (changed) {
+                    this.#counter.hiddenSingle++
+                    continue
+                }
                 if (this.#isResolved()) {
                     return {
                         result: 'resolved',
@@ -310,7 +417,10 @@ class FutoshikiSearch {
                     const subsetChange = this.#cleanSubsets()
                     changed = changed || subsetChange
 
-                    if (changed) continue
+                    if (changed) {
+                        this.#counter.subsets++
+                        continue
+                    }
                     if (this.#isResolved()) {
                         return {
                             result: 'resolved',
@@ -370,6 +480,7 @@ class FutoshikiSearch {
      * @returns true if a mask changed
      */
     #cleanSingles(): boolean {
+        this.#deductionTechnique = 'single'
         let changed = false
 
         while (this.#singlesStack.length > 0) {
@@ -393,6 +504,7 @@ class FutoshikiSearch {
      * @returns true if a mask changed
      */
     #cleanInequalities(): boolean {
+        this.#deductionTechnique = 'inequality'
         let changed = false
 
         this.#flatInequalities
@@ -454,6 +566,7 @@ class FutoshikiSearch {
      * @returns true if a mask changed
      */
     #cleanHiddenSingles(): boolean {
+        this.#deductionTechnique = 'hidden single'
         let changed = false
         for (let i = 0; i < this.#size; i++) {
             // Row
@@ -521,6 +634,7 @@ class FutoshikiSearch {
      * @returns true if a mask changed
      */
     #cleanSubsets(): boolean {
+        this.#deductionTechnique = 'subset'
         let changed = false
         for (let i = 0; i < this.#size; i++) {
             const colChange = this.#cleanSubsetsDirection(i, 'col')
@@ -593,7 +707,10 @@ class FutoshikiSearch {
             // Compare the masks.
             const maskCount = bits.count(mask)
             if (sameMaskCount > maskCount) {
-                throw new UnsolvableError({row: isCol ? bitIndex - 1 : lineIndex, col: isCol ? lineIndex : bitIndex - 1})
+                throw new UnsolvableError({
+                    row: isCol ? bitIndex - 1 : lineIndex,
+                    col: isCol ? lineIndex : bitIndex - 1
+                })
             }
 
             // nothing to do - too many cells with the same values.
@@ -682,6 +799,7 @@ class FutoshikiSearch {
     /**
      * Prepares a guess: stacks the current grid with the cell that has the fewest candidates
      * (but more than one). The values of this cell are tried by `#popGrid`.
+     * From now on, the deductions are no longer recorded: they would depend on the guess.
      */
     #guessGrid() {
         // Search for the cells with the smaller number of candidates (but not unique).
@@ -798,7 +916,8 @@ class FutoshikiSearch {
 
     /**
      * Replaces the candidates of a cell. A cell that gets a single value is stacked, and counted,
-     * so that its value is removed from its row and its column.
+     * so that its value is removed from its row and its column. Before the first guess, it is also recorded
+     * as a deduction (with the option `trackDeductions`).
      *
      * @param row - the row of the cell
      * @param col - the column of the cell
@@ -816,9 +935,11 @@ class FutoshikiSearch {
             const value = bits.lowest(mask)
             this.#singlesStack.push({row, col, value})
             this.#counter.singles++
+            if (this.#config.trackDeductions && this.#counter.guesses === 0) {
+                this.#deductions.push({row, col, value, technique: this.#deductionTechnique})
+            }
         }
 
         return true
     }
-
 }

@@ -415,3 +415,44 @@ describe('complement', () => {
         }
     })
 })
+
+describe('validMask', () => {
+    const { validMask } = bits
+
+    test.each([3, 4, 9])('size %i: every set of values from 1 to the size is a valid mask', (size) => {
+        // 2 ** size sets of values: each one is built with arithmetic, from its index.
+        for (let index = 0; index < 2 ** size; index++) {
+            const list = Array.from({length: size}, (_, i) => i + 1).filter((_, i) => Math.floor(index / 2 ** i) % 2 === 1)
+
+            expect(validMask(maskOf(...list), size), `values ${list.join(',')}`).toBe(true)
+        }
+    })
+
+    test('the empty set (0) and the full set are valid', () => {
+        expect(validMask(0, 3)).toBe(true)
+        expect(validMask(full(3), 3)).toBe(true)
+        expect(validMask(full(9), 9)).toBe(true)
+    })
+
+    test.each([3, 4, 9])('size %i: a mask holding the bit 0 is not valid, whatever the other bits', (size) => {
+        expect(validMask(1, size)).toBe(false)
+        expect(validMask(full(size) + 1, size)).toBe(false)
+        expect(validMask(maskOf(0, 2), size)).toBe(false)
+    })
+
+    test.each([3, 4, 9])('size %i: a mask holding a value above the size is not valid', (size) => {
+        expect(validMask(maskOf(size + 1), size)).toBe(false)
+        expect(validMask(full(size) + 2 ** (size + 1), size)).toBe(false)
+    })
+
+    test('a negative number, a decimal number, NaN and Infinity are not masks', () => {
+        for (const value of [-2, -1, 2.5, 4.5, NaN, Infinity, -Infinity]) {
+            expect(validMask(value, 4), `${value}`).toBe(false)
+        }
+    })
+
+    test('the same mask can be valid for a size and not for a smaller one', () => {
+        expect(validMask(maskOf(1, 4), 4)).toBe(true)
+        expect(validMask(maskOf(1, 4), 3)).toBe(false)
+    })
+})

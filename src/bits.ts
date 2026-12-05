@@ -11,9 +11,14 @@
  * - a value is an integer from 1 to 30 (a 32 bits number must stay positive, so the bit 31 is never used);
  * - a mask is a positive integer, and 0 is the empty set;
  * - the functions never modify their parameters, they return a new number;
- * - the functions do not validate their parameters.
+ * - the functions do not validate their parameters (`validMask` is the one that checks a mask).
  *
+ * The functions are grouped in the `bits` object, at the end of the file.
  */
+
+// ---------------------------------------------------------------------------
+// Building a set
+// ---------------------------------------------------------------------------
 
 /**
  * The mask that contains the single value `value`.
@@ -26,39 +31,6 @@ function bit(value: number): number {
 }
 
 /**
- * Is `value` in the set `mask` ?
- *
- * has(0b1010, 1) = true
- * has(0b1010, 2) = false
- * has(0, 1)      = false
- */
-function has(mask: number, value: number): boolean {
-    return (mask & (1 << value)) !== 0
-}
-
-/**
- * The set `mask`, with `value` added.
- * If `value` is already in the set, the mask is returned unchanged.
- *
- * add(0b1010, 2) = 0b1110
- * add(0b1010, 3) = 0b1010
- */
-function add(mask: number, value: number): number {
-    return mask | (1 << value)
-}
-
-/**
- * The set `mask`, with `value` removed.
- * If `value` is not in the set, the mask is returned unchanged.
- *
- * remove(0b1110, 2) = 0b1010
- * remove(0b1010, 2) = 0b1010
- */
-function remove(mask: number, value: number): number {
-    return mask & ~(1 << value)
-}
-
-/**
  * The set of every value from 1 to `size`.
  *
  * full(0) = 0
@@ -67,6 +39,21 @@ function remove(mask: number, value: number): number {
  */
 function full(size: number): number {
     return ((1 << size) - 1) << 1
+}
+
+// ---------------------------------------------------------------------------
+// Reading a set
+// ---------------------------------------------------------------------------
+
+/**
+ * Is `value` in the set `mask` ?
+ *
+ * has(0b1010, 1) = true
+ * has(0b1010, 2) = false
+ * has(0, 1)      = false
+ */
+function has(mask: number, value: number): boolean {
+    return (mask & (1 << value)) !== 0
 }
 
 /**
@@ -123,6 +110,53 @@ function highest(mask: number): number {
 }
 
 /**
+ * The values of the set, in ascending order.
+ *
+ * values(0)      = []
+ * values(0b1010) = [1, 3]
+ * values(0b1110) = [1, 2, 3]
+ */
+function values(mask: number): number[] {
+    const result: number[] = []
+
+    for (let m = mask; m !== 0; m &= m - 1) {
+        result.push(lowest(m))
+    }
+
+    return result
+}
+
+// ---------------------------------------------------------------------------
+// Changing one value
+// ---------------------------------------------------------------------------
+
+/**
+ * The set `mask`, with `value` added.
+ * If `value` is already in the set, the mask is returned unchanged.
+ *
+ * add(0b1010, 2) = 0b1110
+ * add(0b1010, 3) = 0b1010
+ */
+function add(mask: number, value: number): number {
+    return mask | (1 << value)
+}
+
+/**
+ * The set `mask`, with `value` removed.
+ * If `value` is not in the set, the mask is returned unchanged.
+ *
+ * remove(0b1110, 2) = 0b1010
+ * remove(0b1010, 2) = 0b1010
+ */
+function remove(mask: number, value: number): number {
+    return mask & ~(1 << value)
+}
+
+// ---------------------------------------------------------------------------
+// Ranges of values
+// ---------------------------------------------------------------------------
+
+/**
  * The set of the values that are strictly lower than `value`, starting from 1.
  *
  * below(1) = 0
@@ -145,21 +179,21 @@ function above(value: number, size: number): number {
 }
 
 /**
- * The values of the set, in ascending order.
+ * The values from 1 to `size` that are not in `mask`.
+ * The values of `mask` that are greater than `size` are ignored: the result never goes beyond `size`.
  *
- * values(0)      = []
- * values(0b1010) = [1, 3]
- * values(0b1110) = [1, 2, 3]
+ * complement(0b1010, 4) = 0b10100
+ * complement(0, 3)      = 0b1110
+ * complement(0b1110, 3) = 0
+ * complement(0b1000, 2) = 0b110
  */
-function values(mask: number): number[] {
-    const result: number[] = []
-
-    for (let m = mask; m !== 0; m &= m - 1) {
-        result.push(lowest(m))
-    }
-
-    return result
+function complement(mask: number, size: number): number {
+    return full(size) & ~mask
 }
+
+// ---------------------------------------------------------------------------
+// Operations between two sets
+// ---------------------------------------------------------------------------
 
 /**
  * The values that are in `a`, in `b`, or in both.
@@ -197,35 +231,46 @@ function difference(a: number, b: number): number {
     return a & ~b
 }
 
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
 /**
- * The values from 1 to `size` that are not in `mask`.
- * The values of `mask` that are greater than `size` are ignored: the result never goes beyond `size`.
+ * Is `mask` a valid set of values for a grid of `size`? The only function of this file that checks its parameter.
  *
- * complement(0b1010, 4) = 0b10100
- * complement(0, 3)      = 0b1110
- * complement(0b1110, 3) = 0
- * complement(0b1000, 2) = 0b110
+ * A valid mask is a number from 0 to `full(size)`, whose bit 0 is not set. It cannot hold a value above `size`,
+ * and a number that is not an integer (`2.5`), `NaN` or `Infinity` is refused.
+ *
+ * validMask(0, 3)      = true
+ * validMask(0b1010, 3) = true
+ * validMask(0b1110, 3) = true
+ * validMask(0b1, 3)    = false   (the bit 0 is set)
+ * validMask(0b10000, 3) = false  (the value 4 is above the size)
  */
-function complement(mask: number, size: number): number {
-    return full(size) & ~mask
+function validMask(mask: number, size: number): boolean {
+    // Mask is null or positive (mask >= 0)
+    // Mask is less than full(size)
+    // Mask is even, because the 0 bit is not used.
+    return (mask >= 0) && (mask <= full(size)) && (mask % 2 === 0)
 }
 
-
+/** Every function of the file, grouped as in the file. */
 export const bits = {
     bit,
-    has,
-    add,
-    remove,
     full,
+    has,
     count,
     isSingle,
     lowest,
     highest,
+    values,
+    add,
+    remove,
     below,
     above,
-    values,
+    complement,
     union,
     intersection,
     difference,
-    complement
+    validMask
 }

@@ -63,15 +63,20 @@ export function map2D<T, U>(
     )
 }
 
-interface TFilter2D<T> {row: number, col: number, value: T }
+export interface TFilter2D<T> {
+    row: number,
+    col: number,
+    value: T
+}
+
 export function filter2D<T>(
     grid: ReadonlyGrid<T>,
-    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean
+    callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean,
 ): TFilter2D<T>[] {
     const arr: TFilter2D<T>[] = []
 
-    forEach2D(grid, (value, row, col, grid)=>{
-        if(callback(value, row, col, grid)) arr.push({row, col, value})
+    forEach2D(grid, (value, row, col, grid) => {
+        if (callback(value, row, col, grid)) arr.push({row, col, value})
     })
 
 
@@ -155,4 +160,14 @@ export function getAdjacentCells<T>(grid: ReadonlyGrid<T>, row: number, col: num
         left: grid[row]?.[col - 1] ?? null,
         right: grid[row]?.[col + 1] ?? null
     }
+}
+
+export function isGridSquare(grid: unknown[][], targetSize = 0) {
+    if (!Array.isArray(grid)) return false
+
+    const size = grid.length
+
+    if (targetSize > 0 && targetSize !== size) return false
+
+    return grid.every(row => Array.isArray(row) && row.length === size)
 }

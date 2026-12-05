@@ -4,6 +4,7 @@ import {solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
 import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../src/futoshiki/futoshiki.types"
 import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
 import {completePuzzle} from "./helpers/completePuzzle"
+import {emptyPuzzle, puzzleOf} from "./helpers/puzzleBuilder"
 
 /**
  * Expected API of the solver:
@@ -27,8 +28,6 @@ import {completePuzzle} from "./helpers/completePuzzle"
  * The solver must never alter the puzzle it receives.
  */
 
-const puzzleOf = (...lines: string[]): FutoshikiPuzzle => new Futoshiki().parse(lines.join('\n')).toPuzzle()
-const emptyPuzzle = (size: number): FutoshikiPuzzle => new Futoshiki().emptyGrid(size).toPuzzle()
 
 /** Small deterministic random generator, so that a failure can always be reproduced. */
 function seededRandom(seed: number): () => number {
@@ -134,7 +133,7 @@ describe('solveFutoshiki - known puzzles', () => {
         ['complex 5x5', complex5x5, complex5x5Solution],
         ['extreme 6x6', extreme6x6, extreme6x6Solution]
     ])('finds the unique solution of the %s puzzle', (_, puzzle, solution) => {
-        expect(solveFutoshiki(puzzle())).toEqual({solution, unique: true, ambiguousCells: [], unresolved: false})
+        expect(solveFutoshiki(puzzle())).toEqual({solution, unique: true, ambiguousCells: [], unresolved: false, deductions: [], guesses: expect.any(Number), difficultyRating: expect.any(Number)})
     })
 })
 

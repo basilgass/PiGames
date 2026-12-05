@@ -4,6 +4,9 @@ import {Futoshiki} from "../src/futoshiki/futoshiki"
 // Texts are built from arrays of lines: trailing spaces are not preserved by every editor.
 const text = (...lines: string[]) => lines.join('\n')
 
+// A 3x3 text (the smallest grid): the first lines are given, the others are empty.
+const grid3 = (line0: string, line1 = '     ', line2 = '_ _ _') => text(line0, line1, line2, '     ', '_ _ _')
+
 const givenGrid = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.given))
 const rights = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.right))
 const bottoms = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.bottom))
@@ -72,11 +75,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
     })
 
     test('"^" means upper < lower and "v" means upper > lower', () => {
-        const f = new Futoshiki().parse(text(
-            '_ _',
-            '^ v',
-            '_ _'
-        ))
+        const f = new Futoshiki().parse(grid3('_ _ _', '^ v  '))
 
         expect(f.grid[0][0].bottom).toBe('<')
         expect(f.grid[0][1].bottom).toBe('>')
@@ -168,48 +167,50 @@ describe('Futoshiki.parse - valid puzzles', () => {
         expect(f.grid[8][3].right).toBe('>')
     })
 
-    test('parses a 1x1', () => {
-        expect(givenGrid(new Futoshiki().parse('1'))).toEqual([[1]])
-        expect(givenGrid(new Futoshiki().parse('_'))).toEqual([[0]])
+    test('parses the smallest grid, a 3x3 with no clue', () => {
+        const f = new Futoshiki().parse(grid3('_ _ _'))
+
+        expect(f.size).toBe(3)
+        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
     })
 
-    test('stores the digits as givens and leaves the solution unknown', () => {
-        const f = new Futoshiki().parse(text('1<2', '   ', '_ _'))
+    test('stores the digits as givens and enters no user value', () => {
+        const f = new Futoshiki().parse(grid3('1<2 _'))
 
-        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
-        expect(f.grid.flat().every(cell => cell.value === 0)).toBe(true)
+        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(f.grid.flat().every(cell => cell.userValue === 0)).toBe(true)
     })
 })
 
 describe('Futoshiki.parse - input format', () => {
-    const lines = ['1<2', '^  ', '_ _']
+    const lines = ['1<2 _', '^    ', '_ _ _', '     ', '_ _ _']
 
     test('accepts CRLF line endings', () => {
         const f = new Futoshiki().parse(lines.join('\r\n'))
 
-        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
     test('accepts lines whose trailing spaces were removed', () => {
-        const f = new Futoshiki().parse(text('1<2', '^', '_ _'))
+        const f = new Futoshiki().parse(text('1<2 _', '^', '_ _ _', '', '_ _ _'))
 
-        expect(givenGrid(f)).toEqual([[1, 2], [0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
     test('returns the instance, to chain calls', () => {
         const f = new Futoshiki()
 
-        expect(f.parse('_')).toBe(f)
+        expect(f.parse(grid3('_ _ _'))).toBe(f)
     })
 
     test('replaces the previous content when parsed again', () => {
-        const f = new Futoshiki().parse(text('1<2', '   ', '_ _'))
-        f.parse(text('_ _', '   ', '_ _'))
+        const f = new Futoshiki().parse(grid3('1<2 _'))
+        f.parse(grid3('_ _ _'))
 
-        expect(givenGrid(f)).toEqual([[0, 0], [0, 0]])
-        expect(rights(f)).toEqual([[null, null], [null, null]])
+        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+        expect(rights(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 })
 
@@ -219,39 +220,39 @@ describe('Futoshiki.parse - invalid input', () => {
     })
 
     test('rejects a line longer than the grid', () => {
-        expect(() => new Futoshiki().parse(text('1<2 ', '   ', '_ _'))).toThrow(/at most 3/)
+        expect(() => new Futoshiki().parse(grid3('1<2 _ '))).toThrow(/at most 5/)
     })
 
     test('rejects a given above the grid size', () => {
-        expect(() => new Futoshiki().parse(text('1<5', '   ', '_ _'))).toThrow(/given must be an integer between 0 and 2/)
+        expect(() => new Futoshiki().parse(grid3('1<5 _'))).toThrow(/given must be an integer between 0 and 3/)
     })
 
     // setGiven accepts 0 to remove a given, so the parser reads 0 as an empty cell.
     test('reads 0 as an empty cell', () => {
-        expect(new Futoshiki().parse(text('0<2', '   ', '_ _')).toPuzzle().givens).toEqual([[0, 2], [0, 0]])
+        expect(new Futoshiki().parse(grid3('0<2 _')).toPuzzle().givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
     })
 
     test('rejects a character that is not a digit in a cell', () => {
-        expect(() => new Futoshiki().parse(text('x<2', '   ', '_ _'))).toThrow(/given must be an integer/)
+        expect(() => new Futoshiki().parse(grid3('x<2 _'))).toThrow(/must be a value between 0 and 3/)
     })
 
     // A space is read as 0 by the parser (+' ' === 0), so it is also an empty cell.
     test('reads a space in a cell as an empty cell', () => {
-        expect(new Futoshiki().parse(text('  2', '   ', '_ _')).toPuzzle().givens).toEqual([[0, 2], [0, 0]])
+        expect(new Futoshiki().parse(grid3('  2 _')).toPuzzle().givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
     })
 
     test('rejects "^" or "v" on a horizontal line', () => {
-        expect(() => new Futoshiki().parse(text('1^2', '   ', '_ _'))).toThrow(/Inequality sign/)
-        expect(() => new Futoshiki().parse(text('1v2', '   ', '_ _'))).toThrow(/Inequality sign/)
+        expect(() => new Futoshiki().parse(grid3('1^2 _'))).toThrow(/Inequality sign/)
+        expect(() => new Futoshiki().parse(grid3('1v2 _'))).toThrow(/Inequality sign/)
     })
 
     test('rejects "<" or ">" on a vertical line', () => {
-        expect(() => new Futoshiki().parse(text('1 2', '<  ', '_ _'))).toThrow(/Inequality sign/)
-        expect(() => new Futoshiki().parse(text('1 2', '>  ', '_ _'))).toThrow(/Inequality sign/)
+        expect(() => new Futoshiki().parse(grid3('1 2 _', '<    '))).toThrow(/Inequality sign/)
+        expect(() => new Futoshiki().parse(grid3('1 2 _', '>    '))).toThrow(/Inequality sign/)
     })
 
     test('rejects a character at an intersection', () => {
-        expect(() => new Futoshiki().parse(text('1 2', ' x ', '_ _'))).toThrow(/No sign at intersection/)
+        expect(() => new Futoshiki().parse(grid3('1 2 _', ' x   '))).toThrow(/No sign at intersection/)
     })
 
     test('rejects a grid bigger than 9x9', () => {
@@ -260,7 +261,12 @@ describe('Futoshiki.parse - invalid input', () => {
         const blank = ' '.repeat(dim)
         const rows = Array.from({length: dim}, (_, i) => i % 2 === 0 ? row : blank)
 
-        expect(() => new Futoshiki().parse(rows.join('\n'))).toThrow(/size must be an integer between 1 and 9/)
+        expect(() => new Futoshiki().parse(rows.join('\n'))).toThrow(/size must be an integer between 3 and 9/)
+    })
+
+    test('rejects a grid smaller than 3x3', () => {
+        expect(() => new Futoshiki().parse('1')).toThrow(/size must be an integer between 3 and 9/)
+        expect(() => new Futoshiki().parse(text('1<2', '   ', '_ _'))).toThrow(/size must be an integer between 3 and 9/)
     })
 })
 
@@ -276,23 +282,23 @@ describe('Futoshiki.parse - error position', () => {
     }
 
     test('points at an invalid character in a cell', () => {
-        expect(errorOf(text('1 2', '   ', 'x _')).message).toMatch(/Line 3, column 1\b/)
+        expect(errorOf(grid3('1 2 _', '     ', 'x _ _')).message).toMatch(/Line 3, column 1\b/)
     })
 
     test('points at a value out of range', () => {
-        expect(errorOf(text('1 5', '   ', '_ _')).message).toMatch(/Line 1, column 3\b/)
+        expect(errorOf(grid3('1 5 _')).message).toMatch(/Line 1, column 3\b/)
     })
 
     test('points at a wrong sign on a horizontal line', () => {
-        expect(errorOf(text('1^2', '   ', '_ _')).message).toMatch(/Line 1, column 2\b/)
+        expect(errorOf(grid3('1^2 _')).message).toMatch(/Line 1, column 2\b/)
     })
 
     test('points at a wrong sign on a vertical line', () => {
-        expect(errorOf(text('1 2', '<  ', '_ _')).message).toMatch(/Line 2, column 1\b/)
+        expect(errorOf(grid3('1 2 _', '<    ')).message).toMatch(/Line 2, column 1\b/)
     })
 
     test('points at a character at an intersection', () => {
-        expect(errorOf(text('1 2', ' x ', '_ _')).message).toMatch(/Line 2, column 2\b/)
+        expect(errorOf(grid3('1 2 _', ' x   ')).message).toMatch(/Line 2, column 2\b/)
     })
 
     test('points at the text position, not at the cell index, in a larger grid', () => {
@@ -313,22 +319,105 @@ describe('Futoshiki.parse - error position', () => {
     })
 
     test('counts lines the same way with CRLF line endings', () => {
-        expect(errorOf(text('1 2', '   ', 'x _').replace(/\n/g, '\r\n')).message).toMatch(/Line 3, column 1\b/)
+        expect(errorOf(grid3('1 2 _', '     ', 'x _ _').replace(/\n/g, '\r\n')).message).toMatch(/Line 3, column 1\b/)
     })
 
     test('points at a line that is too long', () => {
-        expect(errorOf(text('1<2', '   ', '_ _ x')).message).toMatch(/Line 3\b/)
+        expect(errorOf(grid3('1<2 _', '     ', '_ _ _ x')).message).toMatch(/Line 3\b/)
     })
 
     test('gives the reason without the error class name', () => {
-        const message = errorOf(text('1 5', '   ', '_ _')).message
+        const message = errorOf(grid3('1 5 _')).message
 
-        expect(message).toContain('given must be an integer between 0 and 2')
+        expect(message).toContain('given must be an integer between 0 and 3')
         expect(message).not.toContain('RangeError')
     })
 
     test('keeps the original error as the cause', () => {
-        expect(errorOf(text('1 5', '   ', '_ _')).cause).toBeInstanceOf(RangeError)
-        expect((errorOf(text('1 2', ' x ', '_ _')).cause as Error).message).toBe('No sign at intersection')
+        expect(errorOf(grid3('1 5 _')).cause).toBeInstanceOf(RangeError)
+        expect((errorOf(grid3('1 2 _', ' x   ')).cause as Error).message).toBe('No sign at intersection')
+    })
+})
+
+describe('Futoshiki.parse - atomicity', () => {
+    const valid = grid3('1<2 _', '^    ')
+    const invalidTexts: Record<string, string> = {
+        'an even number of lines': text('1<2', '   '),
+        'a line too long': grid3('1<2 _ '),
+        'a given above the size': grid3('1<5 _'),
+        'a character in a cell': grid3('x<2 _'),
+        'a wrong horizontal sign': grid3('1^2 _'),
+        'a wrong vertical sign': grid3('1 2 _', '<    '),
+        'a character at an intersection': grid3('1 2 _', ' x   '),
+        'an error in the last line': grid3('_ _ _', '     ', 'x _ _'),
+        'a size below the minimum': '1',
+    }
+
+    const snapshotOf = (f: Futoshiki) => JSON.stringify(f.toPuzzle())
+
+    for (const [name, invalid] of Object.entries(invalidTexts)) {
+        test(`keeps the game unchanged on ${name}`, () => {
+            const f = new Futoshiki().parse(valid)
+            f.setUserValue(1, 1, 3)
+            const before = snapshotOf(f)
+            const userValues = JSON.stringify(f.grid.map(row => row.map(cell => cell.userValue)))
+            const solution = JSON.stringify(f.getSolution())
+
+            expect(() => f.parse(invalid)).toThrow()
+
+            expect(snapshotOf(f)).toBe(before)
+            expect(JSON.stringify(f.grid.map(row => row.map(cell => cell.userValue)))).toBe(userValues)
+            expect(JSON.stringify(f.getSolution())).toBe(solution)
+        })
+
+        test(`emits no event on ${name}`, () => {
+            const f = new Futoshiki().parse(valid)
+            const events: unknown[] = []
+            f.onChange(event => events.push(event))
+
+            expect(() => f.parse(invalid)).toThrow()
+
+            expect(events).toEqual([])
+        })
+    }
+
+    test('keeps the history on an invalid text', () => {
+        const f = new Futoshiki().parse(valid)
+        f.setUserValue(1, 1, 3)
+
+        expect(() => f.parse(grid3('x<2 _'))).toThrow()
+
+        expect(f.canUndo()).toBe(true)
+        f.undo()
+        expect(f.grid[1][1].userValue).toBe(0)
+    })
+
+    test('does not change a game that was never filled', () => {
+        const f = new Futoshiki()
+        const before = snapshotOf(f)
+
+        expect(() => f.parse(grid3('x<2 _'))).toThrow()
+
+        expect(snapshotOf(f)).toBe(before)
+    })
+
+    test('emits a single grid event on a valid text', () => {
+        const f = new Futoshiki()
+        const events: unknown[] = []
+        f.onChange(event => events.push(event))
+
+        f.parse(valid)
+
+        expect(events).toEqual([{type: 'grid', size: 3}])
+    })
+
+    test('empties the history on a valid text', () => {
+        const f = new Futoshiki().parse(valid)
+        f.setUserValue(1, 1, 3)
+
+        f.parse(grid3('_ _ _'))
+
+        expect(f.canUndo()).toBe(false)
+        expect(f.canRedo()).toBe(false)
     })
 })

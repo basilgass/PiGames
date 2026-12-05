@@ -1,171 +1,70 @@
 <script setup lang="ts">
 
-import {Futoshiki} from "../../../src"
-import FutoshikiChevron from "./FutoshikiChevron.vue"
-import {computed, reactive, ref} from "vue"
-import {every2D} from "../../../src/grid"
+import {onMounted, ref, useTemplateRef} from "vue"
+import FutoshikiGrid from "./FutoshikiGrid.vue"
+import {type Difficulty, FUTOSHIKI_PRESETS} from "../../../src/futoshiki/futoshiki.generator"
 
-// const size = 9
-// const futo = new Futoshiki(size)
-// const gridSize = computed(() => size * 2 - 1)
-// const grid = futo.grid
+const puzzle = useTemplateRef<typeof FutoshikiGrid>('grid')
 
-// const futo = new Futoshiki()
-//     .emptyGrid(4)
-//     .setSign(0, 0, '<', "right")
-//     .setSign(1, 1, '>', 'bottom')
-//     .setSign(2, 2, '<', 'right')
-//     .setSign(3, 2, '>', 'right')
-//     .setSign(2, 3, '<', 'bottom')
-//
-// const futo = new Futoshiki()
-//     .parse(
-//         `_ _ _<_ _
-//         ^
-// 3 _ 4 2 _
-//
-// 1 _ _ _ 4
-//       v
-// _>_ 1 _ _
-//   v
-// _ _ _ _ _`)
+const size = ref(7)
 
-const futo = new Futoshiki(6, {guesses: true, subsets: true, maxGuesses: 5})
+const difficulties = Object.keys(FUTOSHIKI_PRESETS) as Difficulty[]
+const puzzleDifficulty = ref<Difficulty>('medium')
 
-const grid = reactive(futo.grid)
-const gridSize = 2 * futo.size - 1
-const size = futo.size
+function newGame() {
+  if (!puzzle.value) return
 
-const selected = ref(0)
-
-function setUserValue(row: number, col: number) {
-  if (grid[row][col].given !== 0) return
-
-  grid[row][col].userValue = selected.value
-
-  // Check for contradiction
-  futo.validateUserValues()
+  const config = FUTOSHIKI_PRESETS[puzzleDifficulty.value]
+  puzzle.value.newGame(size.value, config)
 }
 
-
-function showValue(row: number, col: number) {
-  const value = futo.getCellValue(grid[row][col])
-
-  return value > 0 ? value : ''
-}
-
-function highlight(row: number, col: number) {
-  if (selected.value === 0) return false
-
-  const value = futo.getCellValue(grid[row][col])
-
-  return value === selected.value
-}
-
-const solved = computed(() => {
-  return every2D(grid, (cell) => futo.getCellValue(cell) > 0)
+onMounted(() => {
+  newGame()
 })
-
-function cellClass(row: number, col: number): string {
-  const classes = []
-
-  // Add cursor
-  classes.push(grid[row][col].given > 0 ? 'cursor-not-allowed' : 'cursor-pointer')
-
-  // Has errors
-  if (futo.hasContradiction(grid[row][col])) {
-    classes.push('text-red-600 bg-red-50 border-red-800')
-  } else if (highlight(row, col)) {
-    classes.push('bg-slate-500')
-  } else if (grid[row][col].given > 0) {
-    classes.push('font-bold')
-  }
-
-  return classes.join(' ')
-}
-
-function inequalityClass(row: number, col: number, direction: 'right' | 'bottom'): string {
-  const inequClass = 'font-bold text-red-600 bg-red-700/20'
-
-  if (
-      (direction === 'right' && grid[row][col].contradiction.right)
-      ||
-      (direction === 'bottom' && grid[row][col].contradiction.bottom)
-  ) return inequClass
-
-  return ''
-}
-
 </script>
 
 <template>
 	<article>
-		<div class="flex flex-col">
-			<div
-				v-for="row in gridSize"
-				:key="`grid-row-${row}`"
-				class="flex"
+		<futoshiki-grid ref="grid" />
+
+		<div class="mt-12 border-t flex justify-between items-end">
+			<button
+				class="border p-4 rounded"
+				@click="newGame()"
 			>
-				<div
-					v-for="col in gridSize"
-					:key="`grid-col-${col}`"
-				>
-					<div
-						v-if="(col-1)%2===0 && (row-1)%2===0"
-						class="aspect-square w-10 border grid place-items-center"
-						:class="cellClass((row-1)/2, (col-1)/2)"
-						@click="setUserValue((row - 1) / 2, (col - 1) / 2)"
-					>
-						{{ showValue((row - 1) / 2, (col - 1) / 2) }}
+				new game
+			</button>
+
+			<div class="flex gap-12">
+				<div class="flex flex-col gap-2">
+					<h4>size</h4>
+					<div class="flex gap-2">
+						<button
+							v-for="i in 6"
+							:key="`size-${i}`"
+							class="border rounded cursor-pointer px-1"
+							:class="size===i+3?'bg-slate-600':''"
+							@click="size=i+3"
+						>
+							{{ i + 3 }}
+						</button>
 					</div>
-					<div
-						v-else-if="(col-1)%2===0"
-						class="w-10 h-5 grid place-items-center"
-						:class="inequalityClass(row / 2 - 1, (col - 1) / 2, 'bottom')"
-					>
-						<FutoshikiChevron
-							v-if="grid[(row / 2 - 1)][(col - 1) / 2].bottom!==null"
-							:stroke-width="inequalityClass(row / 2 - 1, (col - 1) / 2, 'bottom') === '' ? 1.5 : 3"
-							:rotation="grid[(row / 2 - 1)][(col - 1) / 2].bottom ==='<' ? 90 : 270"
-						/>
+				</div>
+				<div class="flex flex-col gap-2">
+					<h4>difficulty</h4>
+					<div class="flex gap-2">
+						<button
+							v-for="i in difficulties"
+							:key="`level-${i}`"
+							class="border rounded cursor-pointer px-1"
+							:class="puzzleDifficulty===i?'bg-slate-600':''"
+							@click="puzzleDifficulty=i"
+						>
+							{{ i }}
+						</button>
 					</div>
-					<div
-						v-else-if="(row-1)%2===0"
-						class="w-5 h-10 grid place-items-center"
-						:class="inequalityClass(((row - 1) / 2), col / 2 - 1, 'right')"
-					>
-						<FutoshikiChevron
-							v-if="grid[((row - 1) / 2)][col / 2 - 1].right !== null"
-							:stroke-width="inequalityClass(((row - 1) / 2), col / 2 - 1, 'right') === '' ? 1.5 : 3"
-							:rotation="grid[((row - 1) / 2)][col / 2 - 1].right ==='<' ? 0 : 180"
-						/>
-					</div>
-					<div
-						v-else
-						class="w-5 h-5"
-					/>
 				</div>
 			</div>
-		</div>
-
-
-		<div class="flex gap-5 mt-10">
-			<div
-				v-for="i in (size+1)"
-				:key="`select-button-${i}`"
-				class="border rounded aspect-square w-10 grid place-items-center cursor-pointer"
-				:class="(selected===i) ? 'bg-slate-600': ''"
-				@click="selected = i % (size+1)"
-			>
-				{{ i <= size ? i : '∅' }}
-			</div>
-		</div>
-
-		<div
-			v-if="solved"
-			class="mt-10 p-10 border rounded border-green-500 bg-green-700 opacity-50 grid place-items-center"
-		>
-			<span class="text-green-400 text-2xl">Puzzle terminé</span>
 		</div>
 	</article>
 </template>
