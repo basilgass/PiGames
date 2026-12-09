@@ -5,6 +5,7 @@ import {shuffleWeighted} from "../HelpersFunction"
 import type {Futoshiki} from "./futoshiki"
 import {solveFutoshiki} from "./futoshiki.solver"
 import {validateInteger} from "../validate"
+import type {Difficulty} from "../pigame.types"
 
 /** A clue that is a displayed value. */
 interface GeneratorValueClue extends RowCol {
@@ -20,9 +21,6 @@ interface GeneratorSignClue extends RowCol {
 
 /** A clue of the puzzle: something displayed to the player, that the generator may hide. */
 type GeneratorClue = GeneratorValueClue | GeneratorSignClue
-
-/** The name of a preset of `FUTOSHIKI_PRESETS`, from the easiest to the hardest. */
-export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
 
 /**
  * Ready-made options for `Futoshiki.generate(size, config)`, one for each difficulty. Each preset is a

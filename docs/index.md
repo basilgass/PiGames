@@ -7,7 +7,7 @@ features:
   - title: Futoshiki
     details: Générateur et solveur
     link: /games/futoshiki/
-  - title: Hanji
+  - title: Takuzu
     details: Générateur et solveur
-    link: /games/hanji/
+    link: /games/takuzu/
 ---

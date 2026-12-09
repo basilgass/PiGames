@@ -14,7 +14,7 @@ interface RowColMask extends RowCol {
 }
 
 /** A cell that the logic of the solver has found, with the value and the technique that found it. */
-export interface SolverDeduction {
+export interface SolverDeduction<T> {
     /** The row of the cell, starting at 0. */
     row: number,
     /** The column of the cell, starting at 0. */
@@ -22,7 +22,7 @@ export interface SolverDeduction {
     /** The value of the cell, the same as in the solution. */
     value: number,
     /** The technique of the logic that found the value. */
-    technique: FutoshikiDeductionTechnique
+    technique: T
 }
 
 /** The answer of the solver. */
@@ -48,7 +48,7 @@ export interface SolverResult {
      * are found, each one once. They are the same with or without guesses, and the cells that are given are never
      * listed. Empty without the option.
      */
-    deductions: SolverDeduction[]
+    deductions: SolverDeduction<FutoshikiDeductionTechnique>[]
     /**
      * The number of guesses of the whole search: every time the solver was stuck and had to try the values of a
      * cell, it counts one, in any branch. It is the same as the number of guesses needed when `unique` is true
@@ -100,7 +100,7 @@ interface FlatInequality {
 }
 
 /** Raised when a grid cannot be solved; `cause` is the cell where the contradiction was found. */
-class UnsolvableError extends Error {
+export class UnsolvableError extends Error {
     override message: string
     override cause: RowCol
 
@@ -182,7 +182,7 @@ class FutoshikiSearch {
     }
 
     /** The cells found by the logic before the first guess (only with the option `trackDeductions`). */
-    #deductions: SolverDeduction[] = []
+    #deductions: SolverDeduction<FutoshikiDeductionTechnique>[] = []
     /** The technique that is running: it is the one recorded when a cell gets a single value. */
     #deductionTechnique: FutoshikiDeductionTechnique = 'single'
 
@@ -406,6 +406,7 @@ class FutoshikiSearch {
                     this.#counter.hiddenSingle++
                     continue
                 }
+
                 if (this.#isResolved()) {
                     return {
                         result: 'resolved',

@@ -11,7 +11,7 @@ import type {
     RecordItem
 } from "./futoshiki.types"
 import {createGrid, every2D, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, map2D} from "../grid"
-import {validateInteger, validateSize} from "../validate"
+import {validateCoordinates, validateInteger, validateSize} from "../validate"
 import {generateFutoshikiPuzzle} from "./futoshiki.generator"
 import {solveFutoshiki} from "./futoshiki.solver"
 import {bits} from "../bits"
@@ -316,7 +316,7 @@ export class Futoshiki {
      * @throws if the coordinates are not valid
      */
     #createCell(row: number, col: number, given = 0): FutoshikiCell {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         return {
             row, col, given,
             userValue: 0,
@@ -596,7 +596,7 @@ export class Futoshiki {
      * @throws if the coordinates or the direction are not valid
      */
     getAdjacentCell(row: number, col: number, direction: CellDirection): FutoshikiCell | null {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
 
         const adjacents = getAdjacentCells(this.#cells, row, col)
 
@@ -648,7 +648,7 @@ export class Futoshiki {
      * on that side (`top` on the first row, `left` on the first column)
      */
     getSign(row: number, col: number, direction: CellDirection): FutoshikiInequalityType {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
 
         if (direction === 'right') return this.#cells[row][col].right
         if (direction === 'bottom') return this.#cells[row][col].bottom
@@ -674,7 +674,7 @@ export class Futoshiki {
      * @throws if the coordinates are not valid
      */
     isGiven(row: number, col: number): boolean {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         return this.#cells[row][col].given > 0
     }
 
@@ -707,7 +707,7 @@ export class Futoshiki {
      * @throws if the coordinates or the value are not valid
      */
     setGiven(row: number, col: number, value: number): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
 
         // accept 0 to remove the value
         validateInteger(value, 0, this.#size, 'given')
@@ -731,7 +731,7 @@ export class Futoshiki {
      * @throws if the coordinates are not valid
      */
     clearGiven(row: number, col: number): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
 
         this.#cells[row][col].given = 0
 
@@ -755,7 +755,7 @@ export class Futoshiki {
      * @throws if the coordinates or the sign are not valid, or if the neighbour is outside the grid
      */
     setSign(row: number, col: number, sign: FutoshikiInequalityType, direction: "right" | "bottom"): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         if (['<', '>', null].indexOf(sign) === -1) throw new Error('Inequality sign must be "<", ">" or null')
 
         if (direction !== "right" && direction !== "bottom") throw new Error("Direction must be 'right' or 'bottom'")
@@ -792,7 +792,7 @@ export class Futoshiki {
      * @throws if the coordinates or the value are not valid, or if the cell is a given of the puzzle
      */
     setUserValue(row: number, col: number, value: number): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         validateInteger(value, 0, this.#size, 'value')
 
         if (this.#cells[row][col].given > 0) throw new Error('Cannot update a given cell value')
@@ -835,7 +835,7 @@ export class Futoshiki {
      * @throws if the coordinates or the value are not valid, or if the cell is a given of the puzzle
      */
     toggleUserCandidate(row: number, col: number, value: number): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         validateInteger(value, 1, this.#size, 'value')
 
         if (this.#cells[row][col].given > 0) throw new Error('Cannot update a given cell value')
@@ -866,7 +866,7 @@ export class Futoshiki {
      * @throws if the coordinates are not valid
      */
     getUserCandidates(row: number, col: number): number[] {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
 
         const candidates: number[] = []
         const mask = this.#cells[row][col].userCandidates
@@ -913,7 +913,7 @@ export class Futoshiki {
      * @throws RangeError if the coordinates are not valid
      */
     clearUserCandidates(row: number, col: number): this {
-        this.validateCoordinates(row, col)
+        validateCoordinates(this.#size, row, col)
         const cell = this.#cells[row][col]
 
         const history: RecordItem = {
@@ -932,20 +932,6 @@ export class Futoshiki {
     // ---------------------------------------------------------------------------
     // Validation
     // ---------------------------------------------------------------------------
-
-    /**
-     * Checks that a cell is inside the grid.
-     *
-     * @param row - the row
-     * @param col - the column
-     * @throws if the row or the column is not an integer between 0 and size - 1
-     */
-    validateCoordinates(row: number, col: number): void {
-        validateInteger(row, 0, this.#size - 1, 'row'
-        )
-        validateInteger(col, 0, this.#size - 1, 'col')
-    }
-
     /**
      * Validates the values given by the player: the contradictions of every cell are reset, then
      * flagged again (same value in a row or a column, inequality sign not respected).
@@ -1195,7 +1181,8 @@ export class Futoshiki {
 
             const historyStep = this.#historyStack[this.#historyId]
             historyStep.forEach(item => {
-                const {row, col, prevValue, kind} = item
+                const {row, col, kind} = item
+                const prevValue = item.prevValue===null? 0 : item.prevValue
                 if (kind === 'value') {
                     this.#cells[row][col].userValue = prevValue
                 } else if (kind === 'candidate') {
@@ -1239,7 +1226,9 @@ export class Futoshiki {
             const historyStep = this.#historyStack[this.#historyId]
 
             historyStep.forEach(item => {
-                const {row, col, nextValue, kind} = item
+                const {row, col, kind} = item
+                const nextValue = item.nextValue === null ? 0 : item.nextValue
+
                 if (kind === 'value') {
                     this.#cells[row][col].userValue = nextValue
                 } else if (kind === 'candidate') {

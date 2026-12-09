@@ -1,11 +1,11 @@
-import {validateSize} from "./validate";
-import {bits} from "./bits";
+import {validateSize} from "./validate"
+import {bits} from "./bits"
 
 export function fillGrid(size: number): number[][] {
     validateSize(size, 1, 20)
 
     const grid: number[][] = Array.from({length: size},
-        ()=>new Array<number>(size).fill(0)
+        () => new Array<number>(size).fill(0)
     )
 
     const rowMask = new Array<number>(size).fill(0)

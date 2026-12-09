@@ -19,7 +19,6 @@ export {Futoshiki} from "./futoshiki/futoshiki"
 
 /** The presets of difficulty for `Futoshiki.generate`, and the type of their names. */
 export {FUTOSHIKI_PRESETS} from "./futoshiki/futoshiki.generator"
-export type {Difficulty} from "./futoshiki/futoshiki.generator"
 
 /** The solver, for the code that needs to solve or to rate a puzzle without a game. */
 export {rateDifficulty, solveFutoshiki} from "./futoshiki/futoshiki.solver"

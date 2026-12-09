@@ -1,0 +1,633 @@
+import {describe, expect, test, vi} from 'vitest'
+import {Takuzu} from "../src/takuzu/Takuzu"
+import type {TakuzuPuzzle, TakuzuSnapshot} from "../src/takuzu/Takuzu.types"
+
+// Texts are built from arrays of lines: trailing spaces are not preserved by every editor.
+const text = (...lines: string[]) => lines.join('\n')
+
+/** The sizes the game accepts (see `#minSize` and `#maxSize` in Takuzu.ts): change them here if they change. */
+const MIN_SIZE = 4
+const MAX_SIZE = 20
+/** The size of the grids used below (the smallest sizes are kept for the tutorials, see MIN_SIZE). */
+const N = 8
+
+type Values = (number | null)[][]
+
+/** A text of N lines: the first lines are given, the other ones are empty. */
+const lines = (...first: string[]) =>
+    text(...first, ...Array.from({length: N - first.length}, () => '_'.repeat(N)))
+/** An empty text of `size` lines. */
+const emptyText = (size: number) => text(...Array.from({length: size}, () => '_'.repeat(size)))
+/** The values of a text, read here so that the tests do not depend on `parse`. */
+const valuesOf = (t: string): Values => t.split('\n').map(line => line.split('').map(c => c === '_' ? null : Number(c)))
+const blankValues = (size = N): Values => Array.from({length: size}, () => new Array<number | null>(size).fill(null))
+/** A copy of the values with some cells changed: [row, col, value]. */
+const withValues = (values: Values, ...changes: [number, number, number | null][]): Values => {
+    const copy = values.map(row => [...row])
+    for (const [row, col, value] of changes) copy[row][col] = value
+    return copy
+}
+
+/** A puzzle with a few givens: two 1 on the first row, a 1 on the second, a 0 and a 1 on the third. */
+const PUZZLE = lines(
+    '__11____',
+    '_1______',
+    '0_1_____'
+)
+const GIVENS = valuesOf(PUZZLE)
+
+const givenGrid = (t: Takuzu) => t.grid.map(row => row.map(cell => cell.given))
+const userGrid = (t: Takuzu) => t.grid.map(row => row.map(cell => cell.userValue))
+
+// ---------------------------------------------------------------------------
+// Creation
+// ---------------------------------------------------------------------------
+
+describe('Takuzu.emptyGrid', () => {
+    test('a new game has no grid', () => {
+        const t = new Takuzu()
+
+        expect(t.size).toBe(0)
+        expect(t.grid).toEqual([])
+    })
+
+    test.each([MIN_SIZE, 10, MAX_SIZE])('creates an empty grid of size %i', (size) => {
+        const t = new Takuzu().emptyGrid(size)
+
+        expect(t.size).toBe(size)
+        expect(t.grid).toHaveLength(size)
+        for (const row of t.grid) expect(row).toHaveLength(size)
+    })
+
+    test('every cell is empty: no given, no value of the player, no note', () => {
+        const t = new Takuzu().emptyGrid(N)
+
+        t.grid.forEach((row, r) => row.forEach((cell, c) => {
+            expect(cell, `(${r},${c})`).toEqual({
+                row: r, col: c,
+                given: null,
+                userValue: null,
+                userCandidates: null,
+                contradiction: {value: false},
+            })
+        }))
+    })
+
+    test('returns the game', () => {
+        const t = new Takuzu()
+
+        expect(t.emptyGrid(N)).toBe(t)
+    })
+
+    // An odd size cannot be a takuzu: there must be as many 0 as 1 in a row.
+    test.each([0, MIN_SIZE - 2, MIN_SIZE - 1, MAX_SIZE + 1, MAX_SIZE + 2, 9, 4.5, NaN])('refuses the size %s', (size) => {
+        expect(() => new Takuzu().emptyGrid(size)).toThrow(RangeError)
+    })
+
+    test('a refused size leaves the game as it was', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(() => t.emptyGrid(MAX_SIZE + 2)).toThrow()
+
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test('tells the listeners with a grid event', () => {
+        const listener = vi.fn()
+        const t = new Takuzu()
+        t.onChange(listener)
+
+        t.emptyGrid(10)
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener).toHaveBeenCalledWith({type: 'grid', size: 10})
+    })
+})
+
+describe('Takuzu.parse', () => {
+    test('reads the givens', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test('a given 0 is a value, not an empty cell', () => {
+        const t = new Takuzu().parse(lines('0_______', '________', '________', '________', '________', '________', '________', '_______1'))
+
+        expect(t.grid[0][0].given).toBe(0)
+        expect(t.grid[0][1].given).toBeNull()
+        expect(t.grid[N - 1][N - 1].given).toBe(1)
+    })
+
+    test('the cells have no value of the player', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(userGrid(t).flat().every(v => v === null)).toBe(true)
+    })
+
+    test.each([
+        ['0 and 1', '01010101'],
+        ['o and x', 'oxoxoxox'],
+        ['O and X', 'OXOXOXOX'],
+    ])('accepts %s', (_name, line) => {
+        const t = new Takuzu().parse(lines(line))
+
+        expect(givenGrid(t)[0]).toEqual([0, 1, 0, 1, 0, 1, 0, 1])
+    })
+
+    test.each([
+        ['_', '0_1_0_1_'],
+        ['a space', '0 1 0 1 '],
+    ])('%s is an empty cell', (_name, line) => {
+        const t = new Takuzu().parse(lines(line))
+
+        expect(givenGrid(t)[0]).toEqual([0, null, 1, null, 0, null, 1, null])
+    })
+
+    test('a short line is completed with empty cells', () => {
+        const t = new Takuzu().parse(text('01', '1', '', '', '', '', '', ''))
+
+        expect(givenGrid(t)).toEqual(withValues(blankValues(), [0, 0, 0], [0, 1, 1], [1, 0, 1]))
+    })
+
+    test('accepts Windows line endings', () => {
+        const t = new Takuzu().parse(PUZZLE.replace(/\n/g, '\r\n'))
+
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test.each([MIN_SIZE, 6, 10, 12])('reads a grid of size %i', (size) => {
+        const rows = emptyText(size).split('\n')
+        rows[0] = '01' + rows[0].slice(2)
+        const t = new Takuzu().parse(text(...rows))
+
+        expect(t.size).toBe(size)
+        expect(t.grid[0][0].given).toBe(0)
+        expect(t.grid[0][1].given).toBe(1)
+    })
+
+    test('a nearly empty grid of size 12 is read quickly, and is not a puzzle with one solution', () => {
+        const rows = emptyText(12).split('\n')
+        rows[0] = '01' + rows[0].slice(2)
+
+        const start = Date.now()
+        const t = new Takuzu().parse(text(...rows))
+        const elapsed = Date.now() - start
+
+        expect(elapsed).toBeLessThan(1000)
+        expect(t.hasUniqueSolution()).toBe(false)
+    })
+
+    test('returns the game, and replaces the previous one', () => {
+        const t = new Takuzu().parse(emptyText(10))
+
+        expect(t.parse(PUZZLE)).toBe(t)
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test('tells the listeners with a grid event', () => {
+        const listener = vi.fn()
+        const t = new Takuzu()
+        t.onChange(listener)
+
+        t.parse(PUZZLE)
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener).toHaveBeenCalledWith({type: 'grid', size: N})
+    })
+
+    describe('refuses a wrong text, and keeps the game as it was', () => {
+        const setFirstLine = (line: string) => lines(line)
+
+        test.each([
+            ['an odd number of lines', emptyText(N + 1)],
+            ['a line that is too long', setFirstLine('_'.repeat(N + 1))],
+            ['an unknown character', setFirstLine('_a______')],
+            ['a 2 as a value', setFirstLine('_2______')],
+            ['an empty text', ''],
+            ['a grid that is too small', emptyText(MIN_SIZE - 2)],
+            ['a grid that is too big', emptyText(MAX_SIZE + 2)],
+        ])('%s', (_name, wrong) => {
+            const t = new Takuzu().parse(PUZZLE)
+            const listener = vi.fn()
+            t.onChange(listener)
+
+            expect(() => t.parse(wrong)).toThrow()
+
+            expect(t.size).toBe(N)
+            expect(givenGrid(t)).toEqual(GIVENS)
+            expect(listener).not.toHaveBeenCalled()
+        })
+    })
+})
+
+describe('Takuzu.setGiven / setUserValue', () => {
+    test('setGiven changes the displayed value', () => {
+        const t = new Takuzu().emptyGrid(N)
+
+        t.setGiven(0, 1, 1).setGiven(2, 3, 0)
+
+        expect(t.grid[0][1].given).toBe(1)
+        expect(t.grid[2][3].given).toBe(0)
+    })
+
+    test('setGiven with null empties the cell', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        t.setGiven(0, 2, null)
+
+        expect(t.grid[0][2].given).toBeNull()
+    })
+
+    test('setGiven refuses a wrong value or a wrong cell', () => {
+        const t = new Takuzu().emptyGrid(N)
+
+        expect(() => t.setGiven(0, 0, 2)).toThrow()
+        expect(() => t.setGiven(N, 0, 1)).toThrow()
+        expect(() => t.setGiven(0, -1, 1)).toThrow()
+    })
+
+    test('setUserValue writes the value of the player', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        t.setUserValue(0, 0, 1).setUserValue(1, 0, 0)
+
+        expect(t.grid[0][0].userValue).toBe(1)
+        expect(t.grid[1][0].userValue).toBe(0)
+        expect(t.grid[0][0].given).toBeNull()
+    })
+
+    test('setUserValue works on a grid made by emptyGrid', () => {
+        const t = new Takuzu().emptyGrid(N)
+
+        t.setUserValue(1, 1, 1)
+
+        expect(t.grid[1][1].userValue).toBe(1)
+    })
+
+    test('setUserValue with null erases the value', () => {
+        const t = new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1)
+
+        t.setUserValue(0, 0, null)
+
+        expect(t.grid[0][0].userValue).toBeNull()
+    })
+
+    test('setUserValue refuses a given cell, a wrong value or a wrong cell', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(() => t.setUserValue(0, 2, 0)).toThrow()   // a given 1
+        expect(() => t.setUserValue(2, 0, 1)).toThrow()   // a given 0 (a 0 is a value too)
+        expect(() => t.setUserValue(0, 0, 2)).toThrow()
+        expect(() => t.setUserValue(N, 0, 1)).toThrow()
+    })
+
+    test('setUserValue tells the listeners with a user event', () => {
+        const listener = vi.fn()
+        const t = new Takuzu().parse(PUZZLE)
+        t.onChange(listener)
+
+        t.setUserValue(0, 0, 1)
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener).toHaveBeenCalledWith({
+            type: 'user',
+            source: 'edit',
+            changes: [{row: 0, col: 0, prevValue: null, nextValue: 1, kind: 'value'}],
+        })
+    })
+
+    test('setUserValue with the same value tells nobody', () => {
+        const listener = vi.fn()
+        const t = new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1)
+        t.onChange(listener)
+
+        t.setUserValue(0, 0, 1)
+
+        expect(listener).not.toHaveBeenCalled()
+    })
+
+    test('onChange gives a function that removes the listener', () => {
+        const listener = vi.fn()
+        const t = new Takuzu().parse(PUZZLE)
+
+        const stop = t.onChange(listener)
+        stop()
+        t.setUserValue(0, 0, 1)
+
+        expect(listener).not.toHaveBeenCalled()
+    })
+})
+
+describe('Takuzu.getCellValue', () => {
+    test('is the given when there is one, otherwise the value of the player', () => {
+        const t = new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1)
+
+        expect(t.getCellValue(t.grid[0][2])).toBe(1)      // a given 1
+        expect(t.getCellValue(t.grid[2][0])).toBe(0)      // a given 0
+        expect(t.getCellValue(t.grid[0][0])).toBe(1)      // the player
+        expect(t.getCellValue(t.grid[0][1])).toBeNull()   // nothing
+    })
+})
+
+// ---------------------------------------------------------------------------
+// Puzzle: save and load the puzzle alone
+// ---------------------------------------------------------------------------
+
+describe('Takuzu.toPuzzle', () => {
+    test('gives the size and the givens', () => {
+        const puzzle = new Takuzu().parse(PUZZLE).toPuzzle()
+
+        expect(puzzle).toEqual({size: N, givens: GIVENS})
+    })
+
+    test('an empty grid gives only empty cells', () => {
+        const puzzle = new Takuzu().emptyGrid(N).toPuzzle()
+
+        expect(puzzle).toEqual({size: N, givens: blankValues()})
+    })
+
+    test('without the option, the values of the player are not in it', () => {
+        const puzzle = new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1).toPuzzle()
+
+        expect(puzzle.givens[0][0]).toBeNull()
+    })
+
+    test('with the option, the values of the player are in it', () => {
+        const puzzle = new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1).setUserValue(3, 3, 0).toPuzzle(true)
+
+        expect(puzzle.givens).toEqual(withValues(GIVENS, [0, 0, 1], [3, 3, 0]))
+    })
+
+    test('a given 0 is kept with the option', () => {
+        const puzzle = new Takuzu().parse(PUZZLE).toPuzzle(true)
+
+        expect(puzzle.givens[2][0]).toBe(0)
+    })
+
+    test('is a copy: changing it does not change the game', () => {
+        const t = new Takuzu().parse(PUZZLE)
+        const puzzle = t.toPuzzle()
+
+        puzzle.givens[0][0] = 1
+
+        expect(t.grid[0][0].given).toBeNull()
+    })
+})
+
+describe('Takuzu.fromPuzzle', () => {
+    const puzzle = (): TakuzuPuzzle => ({size: N, givens: withValues(GIVENS)})
+
+    test('loads the givens', () => {
+        const t = new Takuzu().fromPuzzle(puzzle())
+
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test('returns the game, and replaces the previous one', () => {
+        const t = new Takuzu().emptyGrid(10).setUserValue(0, 0, 1)
+
+        expect(t.fromPuzzle(puzzle())).toBe(t)
+        expect(t.size).toBe(N)
+        expect(userGrid(t).flat().every(v => v === null)).toBe(true)
+    })
+
+    test('toPuzzle gives back the same puzzle', () => {
+        const t = new Takuzu().fromPuzzle(puzzle())
+
+        expect(t.toPuzzle()).toEqual(puzzle())
+    })
+
+    test.each([MIN_SIZE, 6, 10, 12, MAX_SIZE])('works for the size %i', (size) => {
+        // 0 and 1 on the diagonal.
+        const givens = blankValues(size).map((row, r) => row.map((_, c) => r === c ? r % 2 : null))
+        const t = new Takuzu().fromPuzzle({size, givens})
+
+        expect(t.toPuzzle()).toEqual({size, givens})
+    })
+
+    test('copies the data: changing the puzzle later does not change the game', () => {
+        const source = puzzle()
+        const t = new Takuzu().fromPuzzle(source)
+
+        source.givens[0][0] = 1
+
+        expect(t.grid[0][0].given).toBeNull()
+    })
+
+    test('works on a puzzle that went through JSON', () => {
+        const t = new Takuzu().fromPuzzle(JSON.parse(JSON.stringify(puzzle())))
+
+        expect(t.toPuzzle()).toEqual(puzzle())
+    })
+
+    test('tells the listeners with a grid event', () => {
+        const listener = vi.fn()
+        const t = new Takuzu()
+        t.onChange(listener)
+
+        t.fromPuzzle(puzzle())
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener).toHaveBeenCalledWith({type: 'grid', size: N})
+    })
+
+    describe('refuses a wrong puzzle, and keeps the game as it was', () => {
+        const wrong: [string, unknown][] = [
+            ['an odd size', {size: 9, givens: blankValues(9)}],
+            ['a size that is too small', {size: MIN_SIZE - 2, givens: blankValues(MIN_SIZE - 2)}],
+            ['a size that is too big', {size: MAX_SIZE + 2, givens: blankValues(MAX_SIZE + 2)}],
+            ['givens of another size', {size: N, givens: blankValues(N + 2)}],
+            ['givens that are not square', {size: N, givens: [...blankValues(N - 1), [null]]}],
+            ['a value that is not 0, 1 or null', {size: N, givens: withValues(blankValues(), [0, 0, 2])}],
+        ]
+
+        test.each(wrong)('%s', (_name, bad) => {
+            const t = new Takuzu().parse(PUZZLE)
+            const listener = vi.fn()
+            t.onChange(listener)
+
+            expect(() => t.fromPuzzle(bad as TakuzuPuzzle)).toThrow()
+
+            expect(t.size).toBe(N)
+            expect(givenGrid(t)).toEqual(GIVENS)
+            expect(listener).not.toHaveBeenCalled()
+        })
+    })
+})
+
+// ---------------------------------------------------------------------------
+// Snapshot: save and load the game in progress
+// ---------------------------------------------------------------------------
+
+describe('Takuzu.toSnapshot', () => {
+    /** A game with a few values of the player. */
+    const inProgress = () => new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1).setUserValue(3, 2, 0)
+
+    test('has an id, the puzzle and the values of the player', () => {
+        const snapshot = inProgress().toSnapshot()
+
+        expect(Object.keys(snapshot).sort()).toEqual(['id', 'puzzle', 'userValues'])
+        expect(snapshot.id).toBe('')
+        expect(snapshot.puzzle).toEqual({size: N, givens: GIVENS})
+        expect(snapshot.userValues).toEqual(withValues(blankValues(), [0, 0, 1], [3, 2, 0]))
+    })
+
+    test('keeps the id that is given', () => {
+        expect(inProgress().toSnapshot('save-1').id).toBe('save-1')
+    })
+
+    test('the puzzle holds the givens only, not the values of the player', () => {
+        expect(inProgress().toSnapshot().puzzle.givens[0][0]).toBeNull()
+    })
+
+    test('an empty grid gives a snapshot of empty cells', () => {
+        const snapshot = new Takuzu().emptyGrid(10).toSnapshot()
+
+        expect(snapshot.puzzle).toEqual({size: 10, givens: blankValues(10)})
+        expect(snapshot.userValues).toEqual(blankValues(10))
+    })
+
+    test('is a copy: changing the game later does not change it', () => {
+        const t = inProgress()
+        const snapshot = t.toSnapshot()
+
+        t.setUserValue(1, 0, 1)
+
+        expect(snapshot.userValues[1][0]).toBeNull()
+    })
+
+    test('survives JSON', () => {
+        const snapshot = inProgress().toSnapshot('x')
+
+        expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot)
+    })
+})
+
+describe('Takuzu.fromSnapshot', () => {
+    const inProgress = () => new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1).setUserValue(3, 2, 0)
+
+    test('gives back the game: puzzle and values of the player', () => {
+        const source = inProgress()
+        const restored = new Takuzu().fromSnapshot(source.toSnapshot())
+
+        expect(restored.size).toBe(N)
+        expect(restored.toPuzzle()).toEqual(source.toPuzzle())
+        expect(userGrid(restored)).toEqual(userGrid(source))
+        expect(restored.toPuzzle(true)).toEqual(source.toPuzzle(true))
+    })
+
+    test('works on a snapshot that went through JSON', () => {
+        const source = inProgress()
+        const restored = new Takuzu().fromSnapshot(JSON.parse(JSON.stringify(source.toSnapshot())))
+
+        expect(restored.toSnapshot()).toEqual(source.toSnapshot())
+    })
+
+    test('save, load, save again: the snapshot does not change', () => {
+        const first = inProgress().toSnapshot('a')
+        const second = new Takuzu().fromSnapshot(first).toSnapshot('a')
+
+        expect(second).toEqual(first)
+    })
+
+    test('returns the game, and replaces the previous one', () => {
+        const snapshot = inProgress().toSnapshot()
+        const t = new Takuzu().emptyGrid(10).setUserValue(9, 9, 1)
+
+        expect(t.fromSnapshot(snapshot)).toBe(t)
+
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+        expect(t.grid[9]).toBeUndefined()
+    })
+
+    test('the loaded game can be played', () => {
+        const t = new Takuzu().fromSnapshot(inProgress().toSnapshot())
+
+        t.setUserValue(1, 0, 0)
+
+        expect(t.grid[1][0].userValue).toBe(0)
+    })
+
+    test.each([MIN_SIZE, 6, 10, 12, MAX_SIZE])('works for the size %i', (size) => {
+        const source = new Takuzu().emptyGrid(size).setGiven(0, 0, 1).setUserValue(size - 1, size - 1, 0)
+        const restored = new Takuzu().fromSnapshot(source.toSnapshot())
+
+        expect(restored.toSnapshot()).toEqual(source.toSnapshot())
+    })
+
+    test('tells the listeners with a grid event', () => {
+        const listener = vi.fn()
+        const t = new Takuzu()
+        t.onChange(listener)
+
+        t.fromSnapshot(inProgress().toSnapshot())
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener).toHaveBeenCalledWith({type: 'grid', size: N})
+    })
+})
+
+// ---------------------------------------------------------------------------
+// Validation of a snapshot (the validation is not written yet: these tests are expected to fail until then)
+// ---------------------------------------------------------------------------
+
+describe('Takuzu.fromSnapshot - wrong snapshots', () => {
+    const base = (): TakuzuSnapshot => ({
+        id: 'x',
+        puzzle: {size: N, givens: withValues(GIVENS)},
+        userValues: blankValues(),
+    })
+
+    const wrong: [string, (s: TakuzuSnapshot) => void][] = [
+        ['a puzzle with an odd size', s => {
+            s.puzzle = {size: 9, givens: blankValues(9)}
+            s.userValues = blankValues(9)
+        }],
+        ['a value in the puzzle that is not 0, 1 or null', s => {
+            s.puzzle.givens[0][0] = 2
+        }],
+        ['values of the player of another size', s => {
+            s.userValues = blankValues(N + 2)
+        }],
+        ['values of the player that are not square', s => {
+            s.userValues[1] = [null]
+        }],
+        ['a value of the player that is not 0, 1 or null', s => {
+            s.userValues[0][0] = 3
+        }],
+        ['a value of the player on a given cell', s => {
+            s.userValues[0][2] = 1
+        }],
+        ['an id that is not a text', s => {
+            (s as unknown as { id: unknown }).id = 12
+        }],
+    ]
+
+    test.each(wrong)('refuses %s, and keeps the game as it was', (_name, damage) => {
+        const t = new Takuzu().parse(PUZZLE)
+        const snapshot = base()
+        damage(snapshot)
+
+        expect(() => t.fromSnapshot(snapshot)).toThrow()
+
+        expect(t.size).toBe(N)
+        expect(givenGrid(t)).toEqual(GIVENS)
+    })
+
+    test('validateSnapshot says true for a good snapshot', () => {
+        expect(new Takuzu().validateSnapshot(base())).toBe(true)
+    })
+
+    test.each(wrong)('validateSnapshot gives a message for %s', (_name, damage) => {
+        const snapshot = base()
+        damage(snapshot)
+
+        expect(typeof new Takuzu().validateSnapshot(snapshot)).toBe('string')
+    })
+})

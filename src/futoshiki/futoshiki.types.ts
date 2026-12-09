@@ -188,9 +188,9 @@ export interface RecordItem {
     /** The column of the cell, starting at 0. */
     col: number,
     /** The value (or the mask of notes) before the change. */
-    prevValue: number,
+    prevValue: number | null,
     /** The value (or the mask of notes) after the change. */
-    nextValue: number,
+    nextValue: number | null,
     /** The value of the player, or the notes of the player. */
     kind: 'value' | 'candidate'
 }

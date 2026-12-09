@@ -28,7 +28,6 @@
     "docs:build": "node scripts/docs-sync.mjs --check && vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "test": "vitest",
-    "test:bits": "vitest bits.test.ts",
     "build": "tsc --p ./tsconfig-build.json && vite build"
   },
   "devDependencies": {

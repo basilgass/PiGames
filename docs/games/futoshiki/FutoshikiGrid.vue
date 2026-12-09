@@ -42,7 +42,7 @@ onMounted(() => {
   })
 
   // Generate the puzzle
-  // futo.generate(size.value, generatorConfig.value)
+  // futo.generate(size.value, generatorConfi.value)
 })
 onUnmounted(() => {
   unsubscribe()

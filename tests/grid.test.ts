@@ -8,6 +8,7 @@ import {
     forEachInOrthogonal,
     forEachInRow,
     getAdjacentCells,
+    getNeighbours,
     getOrthogonals,
     map2D,
     some2D
@@ -606,5 +607,54 @@ describe('createGrid', () => {
         expect(created[0][1]).toEqual([])
         expect(created[1][0]).toEqual([])
         expect(created[0]).not.toBe(created[1])
+    })
+})
+
+describe('getNeighbours', () => {
+    // Every cell holds its own position, so that the result tells where the cells come from.
+    const positions = createGrid(6, (row, col) => [row, col])
+
+    test.each([
+        ['right', 2, 1, [[2, 2], [2, 3]]],
+        ['left', 2, 4, [[2, 3], [2, 2]]],
+        ['bottom', 1, 3, [[2, 3], [3, 3]]],
+        ['top', 4, 3, [[3, 3], [2, 3]]],
+    ] as const)('%s gives the two next cells, the nearest first', (direction, row, col, expected) => {
+        expect(getNeighbours(positions, row, col, direction)).toEqual(expected)
+    })
+
+    test.each([
+        ['right', 0, 5],
+        ['left', 0, 0],
+        ['bottom', 5, 0],
+        ['top', 0, 0],
+    ] as const)('%s at the edge gives nothing', (direction, row, col) => {
+        expect(getNeighbours(positions, row, col, direction)).toEqual([])
+    })
+
+    test.each([
+        ['right', 0, 4, [[0, 5]]],
+        ['left', 0, 1, [[0, 0]]],
+        ['bottom', 4, 0, [[5, 0]]],
+        ['top', 1, 0, [[0, 0]]],
+    ] as const)('%s one cell from the edge gives only one cell', (direction, row, col, expected) => {
+        expect(getNeighbours(positions, row, col, direction)).toEqual(expected)
+    })
+
+    test('works on a grid that is not a square', () => {
+        const wide = [[1, 2, 3, 4], [5, 6, 7, 8]]
+
+        expect(getNeighbours(wide, 0, 1, 'right')).toEqual([3, 4])
+        expect(getNeighbours(wide, 0, 2, 'right')).toEqual([4])
+        expect(getNeighbours(wide, 0, 3, 'bottom')).toEqual([8])
+        expect(getNeighbours(wide, 1, 3, 'top')).toEqual([4])
+    })
+
+    test('does not change the grid', () => {
+        const copy = JSON.stringify(positions)
+
+        getNeighbours(positions, 3, 3, 'left')
+
+        expect(JSON.stringify(positions)).toBe(copy)
     })
 })
