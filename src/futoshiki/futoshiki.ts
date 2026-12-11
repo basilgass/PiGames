@@ -33,9 +33,9 @@ import {GameFacade} from "../pigame.facade"
 export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 	/** The smallest size of a grid. */
-	_minSize = 3
+	protected override _minSize = 3
 	/** The greatest size of a grid. */
-	_maxSize = 9
+	protected override _maxSize = 9
 
 	// ---------------------------------------------------------------------------
 	// Reading the grid

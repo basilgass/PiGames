@@ -26,9 +26,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	/** The number of rows (and of columns) of the grid; 0 while the game is empty. */
 	protected _size = 0
 	/** The smallest size of a grid of the game. */
-	readonly abstract _minSize: number
+	protected readonly abstract _minSize: number
 	/** The greatest size of a grid of the game. */
-	readonly abstract _maxSize: number
+	protected readonly abstract _maxSize: number
 	/** The cells of the game, by row then by column. A new array is made when the whole game is replaced. */
 	protected _cells: Spec['cell'][][] = []
 	/**
@@ -83,7 +83,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	emptyGrid(size: number): this {
 		this.#resetGrid(size)
 
-		this.emit({type: 'grid', size: this._size})
+		this._emit({type: 'grid', size: this._size})
 		return this
 	}
 
@@ -162,7 +162,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		this.#resetGrid(size)
 		this.#loadPuzzle(this._generatePuzzle(validated))
 
-		this.emit({type: 'grid', size: this._size})
+		this._emit({type: 'grid', size: this._size})
 		return this
 	}
 
@@ -195,7 +195,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		this.hasUniqueSolution()
 
 		// Emit the event.
-		this.emit({type: 'grid', size: this._size})
+		this._emit({type: 'grid', size: this._size})
 
 		return this
 	}
@@ -233,7 +233,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 */
 	fromPuzzle(puzzle: Spec['puzzle']): this {
 		this.#loadPuzzle(puzzle)
-		this.emit({type: 'grid', size: this._size})
+		this._emit({type: 'grid', size: this._size})
 		return this
 	}
 
@@ -315,7 +315,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 
 		this.validateUserValues()
 
-		this.emit({type: 'grid', size: this._size})
+		this._emit({type: 'grid', size: this._size})
 		return this
 	}
 
@@ -1088,7 +1088,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			}))
 		}
 
-		this.emit({type: 'user', changes: historySteps, source: 'undo'})
+		this._emit({type: 'user', changes: historySteps, source: 'undo'})
 
 		return this
 	}
@@ -1117,7 +1117,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			historySteps.push(...historyStep)
 		}
 
-		this.emit({type: 'user', changes: historySteps, source: 'redo'})
+		this._emit({type: 'user', changes: historySteps, source: 'redo'})
 		return this
 	}
 
@@ -1162,7 +1162,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		if (cleanedRecords.length === 0) return
 
 		this._record(cleanedRecords)
-		this.emit({type: 'user', changes: cleanedRecords, source: 'edit'})
+		this._emit({type: 'user', changes: cleanedRecords, source: 'edit'})
 	}
 
 	/**
@@ -1222,7 +1222,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 *
 	 * @param event - the event
 	 */
-	emit(event: PuzzleEvent) {
+	protected _emit(event: PuzzleEvent) {
 		// Early escape :
 		// - no listeners
 		// - a user event whose changes cancel out is not emitted

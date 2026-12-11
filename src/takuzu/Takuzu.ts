@@ -18,9 +18,9 @@ import type {SolverResult} from "../types/solver.types"
 export class Takuzu extends GameFacade<TakuzuSpec> {
 
 	/** The smallest size of a grid. */
-	_minSize = 4
+	protected override _minSize = 4
 	/** The greatest size of a grid. */
-	_maxSize = 20
+	protected override _maxSize = 20
 
 	// ---------------------------------------------------------------------------
 	// Validation
