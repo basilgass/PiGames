@@ -4,20 +4,32 @@ import type {TakuzuCell} from "../../../src/takuzu/Takuzu.types"
 import {computed} from "vue"
 
 const props = defineProps<{
-  size: number,
-  cell: TakuzuCell,
-  highlight: number,
+	size: number,
+	cell: TakuzuCell,
+	highlight: number,
+	showErrors: boolean
 }>()
 
 
 const cellValue = computed(() => {
-  const v = props.cell.given !== null  ? props.cell.given : props.cell.userValue
-  return v === null ? "" : v
+	if (props.cell.given !== null) return props.cell.given
+
+	if (props.cell.userValue !== null) return props.cell.userValue
+
+	if (props.cell.userCandidates !== null) return props.cell.userCandidates
+
+	return ""
 })
 
+const isGiven = computed(() => props.cell.given !== null)
+const isCandidate = computed(() => {
+	return !isGiven.value &&
+			props.cell.userValue === null &&
+			props.cell.userCandidates !== null
+})
 
 const emit = defineEmits<{
-  'onValueClick': [e: { row: number, col: number }],
+	'onValueClick': [e: { row: number, col: number }],
 }>()
 </script>
 
@@ -26,7 +38,14 @@ const emit = defineEmits<{
 		class="TakuzuCell border aspect-square w-10"
 		@click="emit('onValueClick', {row: cell.row, col: cell.col})"
 	>
-		<div class="w-full h-full grid place-items-center">
+		<div
+			class="w-full h-full grid place-items-center"
+			:class="{
+				'bg-green-900/50': isGiven,
+				'opacity-50': isCandidate,
+				'bg-red-600': showErrors && cell.contradiction.value
+			}"
+		>
 			{{ cellValue }}
 		</div>
 	</div>

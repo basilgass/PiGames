@@ -22,7 +22,7 @@ The tables of members, fields and types of this page are **generated** from the 
 const game = new Futoshiki().generate(6, {maxGuesses: 2})  // a 6x6 puzzle with one solution
 
 game.size                     // 6
-game.grid[0][0].given         // the displayed value (0 = hidden)
+game.grid[0][0].given         // the displayed value (null = hidden)
 game.grid[0][0].right         // '<', '>' or null: the sign between (0,0) and (0,1)
 
 game.setUserValue(1, 2, 4)    // the player writes 4 (refused on a cell of the puzzle)

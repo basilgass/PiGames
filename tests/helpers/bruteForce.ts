@@ -10,7 +10,8 @@ import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/futoshiki
  */
 export function bruteForceSolutions(puzzle: FutoshikiPuzzle, limit = 2): number[][][] {
     const n = puzzle.size
-    const grid = puzzle.givens.map(row => [...row])
+    // Internally, 0 marks an empty cell: the puzzle itself uses null.
+    const grid = puzzle.givens.map(row => row.map(value => value ?? 0))
     const solutions: number[][][] = []
 
     // A sign is satisfied as long as one of its two cells is still empty.
@@ -93,7 +94,7 @@ export function isValidSolution(puzzle: FutoshikiPuzzle, grid: number[][] | null
 
     for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-            if (puzzle.givens[r][c] !== 0 && puzzle.givens[r][c] !== grid[r][c]) return false
+            if (puzzle.givens[r][c] !== null && puzzle.givens[r][c] !== grid[r][c]) return false
 
             const right = puzzle.inequalities.right[r][c]
             if (right !== null && (right === '<' ? !(grid[r][c] < grid[r][c + 1]) : !(grid[r][c] > grid[r][c + 1]))) return false

@@ -620,11 +620,11 @@ describe('Takuzu.fromSnapshot - wrong snapshots', () => {
         expect(givenGrid(t)).toEqual(GIVENS)
     })
 
-    test('validateSnapshot says true for a good snapshot', () => {
+    test('#validateSnapshot says true for a good snapshot', () => {
         expect(new Takuzu().validateSnapshot(base())).toBe(true)
     })
 
-    test.each(wrong)('validateSnapshot gives a message for %s', (_name, damage) => {
+    test.each(wrong)('#validateSnapshot gives a message for %s', (_name, damage) => {
         const snapshot = base()
         damage(snapshot)
 

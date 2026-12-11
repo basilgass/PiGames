@@ -2,7 +2,7 @@
 
 | Member | Description |
 | --- | --- |
-| `getCellValue(cell: FutoshikiCell): number` | Gets the value of a cell: the displayed value if there is one, else the value of the player. |
+| `getCellValue(cell: FutoshikiCell): number \| null` | Gets the value of a cell: the displayed value if there is one, else the value of the player. |
 | `getAdjacentCell(row: number, col: number, direction: CellDirection): FutoshikiCell \| null` | Gets the neighbour of a cell. Throws: if the coordinates or the direction are not valid |
 | `getRow(row: number): FutoshikiCell[]` | Gets the cells of a row, from left to right. Throws: if the row is not valid |
 | `getColumn(col: number): FutoshikiCell[]` | Gets the cells of a column, from top to bottom. Throws: if the column is not valid |

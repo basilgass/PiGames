@@ -21,7 +21,7 @@ function checkAgainst(f: Futoshiki, solution: number[][]) {
     let signs = 0
 
     f.grid.forEach((row, r) => row.forEach((cell, c) => {
-        if (cell.given !== 0) {
+        if (cell.given !== null) {
             givens++
             expect(cell.given, `given at (${r},${c})`).toBe(solution[r][c])
         }
@@ -52,9 +52,9 @@ describe('Futoshiki.parse - valid puzzles', () => {
 
         expect(f.size).toBe(3)
         expect(givenGrid(f)).toEqual([
-            [0, 2, 0],
-            [0, 3, 0],
-            [3, 1, 0]
+            [null, 2, null],
+            [null, 3, null],
+            [3, 1, null]
         ])
         expect(rights(f)).toEqual([
             ['<', null, null],
@@ -96,11 +96,11 @@ describe('Futoshiki.parse - valid puzzles', () => {
 
         expect(f.size).toBe(5)
         expect(givenGrid(f)).toEqual([
-            [0, 0, 0, 0, 0],
-            [3, 0, 4, 2, 0],
-            [1, 0, 0, 0, 4],
-            [0, 0, 1, 0, 0],
-            [0, 0, 0, 0, 0]
+            [null, null, null, null, null],
+            [3, null, 4, 2, null],
+            [1, null, null, null, 4],
+            [null, null, 1, null, null],
+            [null, null, null, null, null]
         ])
         expect(f.grid[0][2].right).toBe('<')
         expect(f.grid[0][4].bottom).toBe('<')
@@ -158,7 +158,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
 
         expect(f.size).toBe(9)
         expect(givenGrid(f)[0][0]).toBe(8)
-        expect(givenGrid(f)[1]).toEqual([0, 0, 0, 0, 8, 0, 0, 4, 9])
+        expect(givenGrid(f)[1]).toEqual([null, null, null, null, 8, null, null, 4, 9])
         expect(givenGrid(f)[8][4]).toBe(3)
         expect(f.grid[0][1].right).toBe('<')
         expect(f.grid[0][2].right).toBe('>')
@@ -171,14 +171,14 @@ describe('Futoshiki.parse - valid puzzles', () => {
         const f = new Futoshiki().parse(grid3('_ _ _'))
 
         expect(f.size).toBe(3)
-        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 
     test('stores the digits as givens and enters no user value', () => {
         const f = new Futoshiki().parse(grid3('1<2 _'))
 
-        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
-        expect(f.grid.flat().every(cell => cell.userValue === 0)).toBe(true)
+        expect(givenGrid(f)).toEqual([[1, 2, null], [null, null, null], [null, null, null]])
+        expect(f.grid.flat().every(cell => cell.userValue === null)).toBe(true)
     })
 })
 
@@ -188,14 +188,14 @@ describe('Futoshiki.parse - input format', () => {
     test('accepts CRLF line endings', () => {
         const f = new Futoshiki().parse(lines.join('\r\n'))
 
-        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2, null], [null, null, null], [null, null, null]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
     test('accepts lines whose trailing spaces were removed', () => {
         const f = new Futoshiki().parse(text('1<2 _', '^', '_ _ _', '', '_ _ _'))
 
-        expect(givenGrid(f)).toEqual([[1, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[1, 2, null], [null, null, null], [null, null, null]])
         expect(f.grid[0][0].bottom).toBe('<')
     })
 
@@ -209,7 +209,7 @@ describe('Futoshiki.parse - input format', () => {
         const f = new Futoshiki().parse(grid3('1<2 _'))
         f.parse(grid3('_ _ _'))
 
-        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
         expect(rights(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 })
@@ -224,21 +224,21 @@ describe('Futoshiki.parse - invalid input', () => {
     })
 
     test('rejects a given above the grid size', () => {
-        expect(() => new Futoshiki().parse(grid3('1<5 _'))).toThrow(/given must be an integer between 0 and 3/)
+        expect(() => new Futoshiki().parse(grid3('1<5 _'))).toThrow(/given must be an integer between 1 and 3/)
     })
 
-    // setGiven accepts 0 to remove a given, so the parser reads 0 as an empty cell.
-    test('reads 0 as an empty cell', () => {
-        expect(new Futoshiki().parse(grid3('0<2 _')).toPuzzle().givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
+    // An empty cell is "_" or a space: 0 is not a value of the game.
+    test('rejects 0 in a cell', () => {
+        expect(() => new Futoshiki().parse(grid3('0<2 _'))).toThrow(/given must be an integer between 1 and 3/)
     })
 
     test('rejects a character that is not a digit in a cell', () => {
-        expect(() => new Futoshiki().parse(grid3('x<2 _'))).toThrow(/must be a value between 0 and 3/)
+        expect(() => new Futoshiki().parse(grid3('x<2 _'))).toThrow(/must be a value between 1 and 3/)
     })
 
-    // A space is read as 0 by the parser (+' ' === 0), so it is also an empty cell.
+    // A space in a cell is an empty cell, like "_".
     test('reads a space in a cell as an empty cell', () => {
-        expect(new Futoshiki().parse(grid3('  2 _')).toPuzzle().givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(new Futoshiki().parse(grid3('  2 _')).toPuzzle().givens).toEqual([[null, 2, null], [null, null, null], [null, null, null]])
     })
 
     test('rejects "^" or "v" on a horizontal line', () => {
@@ -329,7 +329,7 @@ describe('Futoshiki.parse - error position', () => {
     test('gives the reason without the error class name', () => {
         const message = errorOf(grid3('1 5 _')).message
 
-        expect(message).toContain('given must be an integer between 0 and 3')
+        expect(message).toContain('given must be an integer between 1 and 3')
         expect(message).not.toContain('RangeError')
     })
 
@@ -389,7 +389,7 @@ describe('Futoshiki.parse - atomicity', () => {
 
         expect(f.canUndo()).toBe(true)
         f.undo()
-        expect(f.grid[1][1].userValue).toBe(0)
+        expect(f.grid[1][1].userValue).toBeNull()
     })
 
     test('does not change a game that was never filled', () => {

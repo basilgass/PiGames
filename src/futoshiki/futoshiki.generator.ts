@@ -1,22 +1,22 @@
-import type {FutoshikiConfig, FutoshikiPuzzle, RowCol} from "./futoshiki.types"
+import type {FutoshikiConfig, FutoshikiPuzzle} from "./futoshiki.types"
 import {fillGrid} from "../fillGrid"
 import {forEach2D} from "../grid"
 import {shuffleWeighted} from "../HelpersFunction"
 import type {Futoshiki} from "./futoshiki"
 import {solveFutoshiki} from "./futoshiki.solver"
 import {validateInteger} from "../validate"
-import type {Difficulty} from "../pigame.types"
+import type {Difficulty, RowCol} from "../types/game.types"
 
 /** A clue that is a displayed value. */
 interface GeneratorValueClue extends RowCol {
-    type: 'value',
-    value: number,
+	type: 'value',
+	value: number,
 }
 
 /** A clue that is an inequality sign, on the right or below the cell. */
 interface GeneratorSignClue extends RowCol {
-    type: 'right' | 'bottom',
-    value: '>' | '<',
+	type: 'right' | 'bottom',
+	value: '>' | '<',
 }
 
 /** A clue of the puzzle: something displayed to the player, that the generator may hide. */
@@ -36,10 +36,10 @@ type GeneratorClue = GeneratorValueClue | GeneratorSignClue
  * (3 to 5) the levels get mixed up, and `hard` often gives an easy puzzle. `maxGuesses` is a ceiling, not a minimum.
  */
 export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
-    easy: {guesses: false, subsets: false, clueWeight: {values: 1, signs: 3}},
-    medium: {guesses: false, subsets: true, clueWeight: {values: 1, signs: 1}},
-    hard: {guesses: false, subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
-    expert: {maxGuesses: 2, minDifficulty: 2, clueWeight: {values: 3, signs: 1}}
+	easy: {guesses: false, subsets: false, clueWeight: {values: 1, signs: 3}},
+	medium: {guesses: false, subsets: true, clueWeight: {values: 1, signs: 1}},
+	hard: {guesses: false, subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
+	expert: {maxGuesses: 2, minDifficulty: 2, clueWeight: {values: 3, signs: 1}}
 }
 
 /**
@@ -66,82 +66,82 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
  * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
  */
 export function generateFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle {
-    const difficulty = validateInteger(config?.minDifficulty ?? 0, 0, 6, 'difficulty')
-    const maxAttempts = validateInteger(config?.maxAttempts ?? 10, 1, 20, 'attempts')
+	const difficulty = validateInteger(config?.minDifficulty ?? 0, 0, 6, 'difficulty')
+	const maxAttempts = validateInteger(config?.maxAttempts ?? 10, 1, 20, 'attempts')
 
-    let generated = generateOneFutoshikiPuzzle(futoshiki, config)
-    let counter = 1
+	let generated = generateOneFutoshikiPuzzle(futoshiki, config)
+	let counter = 1
 
-    let bestRating = generated.rating
-    let bestPuzzle: FutoshikiPuzzle = generated.puzzle
+	let bestRating = generated.rating
+	let bestPuzzle: FutoshikiPuzzle = generated.puzzle
 
-    while (generated.rating < difficulty) {
-        if (counter >= maxAttempts) break
+	while (generated.rating < difficulty) {
+		if (counter >= maxAttempts) break
 
-        generated = generateOneFutoshikiPuzzle(futoshiki, config)
+		generated = generateOneFutoshikiPuzzle(futoshiki, config)
 
-        if(generated.rating > bestRating){
-            bestRating = generated.rating
-            bestPuzzle = generated.puzzle
-        }
+		if (generated.rating > bestRating) {
+			bestRating = generated.rating
+			bestPuzzle = generated.puzzle
+		}
 
-        counter++
-    }
+		counter++
+	}
 
-    return bestPuzzle
+	return bestPuzzle
 }
 
 
 function generateOneFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<FutoshikiConfig>) {
-    const size = futoshiki.size
-    let rating = 0
+	const size = futoshiki.size
+	let rating = 0
 
-    const {clues} = buildClues(size)
+	const {clues} = buildClues(size)
 
-    clues.forEach(clue => {
-        if (clue.type === 'value') {
-            futoshiki.setGiven(clue.row, clue.col, clue.value)
-        } else {
-            futoshiki.setSign(clue.row, clue.col, clue.value, clue.type)
-        }
-    })
+	clues.forEach(clue => {
+		if (clue.type === 'value') {
+			futoshiki.setGiven(clue.row, clue.col, clue.value)
+		} else {
+			futoshiki.setSign(clue.row, clue.col, clue.value, clue.type)
+		}
+	})
 
-    // Shuffle the clues: the higher the weight, the earlier the clue is tried, so the more likely it is hidden.
-    const valuesClue = config?.clueWeight?.values ?? 3
-    const signsClue = config?.clueWeight?.signs ?? 1
-    const shuffledClues = shuffleWeighted<GeneratorClue>(
-        clues,
-        item => item.type === 'value' ? valuesClue : signsClue
-    )
+	// Shuffle the clues: the higher the weight, the earlier the clue is tried, so the more likely it is hidden.
+	const valuesClue = config?.clueWeight?.values ?? 3
+	const signsClue = config?.clueWeight?.signs ?? 1
+	const shuffledClues = shuffleWeighted<GeneratorClue>(
+		clues,
+		item => item.type === 'value' ? valuesClue : signsClue
+	)
 
 
-    // Hide the clues one by one, and put a clue back when the solution is not unique anymore.
-    shuffledClues.forEach((clue) => {
-        const {row, col} = clue
+	// Hide the clues one by one, and put a clue back when the solution is not unique anymore.
+	shuffledClues.forEach((clue) => {
+		const {row, col} = clue
 
-        // Remove the clue from the puzzle
-        if (clue.type === 'value') {
-            futoshiki.setGiven(row, col, 0)
-        } else {
-            futoshiki.setSign(row, col, null, clue.type)
-        }
+		// Remove the clue from the puzzle
+		if (clue.type === 'value') {
+			futoshiki.setGiven(row, col, null)
+		} else {
+			futoshiki.setSign(row, col, null, clue.type)
+		}
 
-        // Check if the puzzle is solvable
-        const result = solveFutoshiki(futoshiki.toPuzzle(), config)
+		// Check if the puzzle is solvable
+		const result = solveFutoshiki(futoshiki.toPuzzle(), config)
 
-        if (result.unique) {
-            rating = result.difficultyRating ?? 0
-        }else{
-            // Restore the clue
-            if (clue.type === 'value') {
-                futoshiki.setGiven(row, col, clue.value)
-            } else {
-                futoshiki.setSign(row, col, clue.value, clue.type)
-            }
-        }
-    })
+		if (result.unique) {
+			rating = result.difficultyRating ?? 0
+		} else {
+			// Restore the clue
+			if (clue.type === 'value') {
+				futoshiki.setGiven(row, col, clue.value)
+			} else {
+				futoshiki.setSign(row, col, clue.value, clue.type)
+			}
+		}
+	})
 
-    return {puzzle: futoshiki.toPuzzle(), rating}
+	return {puzzle: futoshiki.toPuzzle(), rating}
 }
 
 /**
@@ -152,29 +152,29 @@ function generateOneFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<Futos
  * @returns the complete grid (not used by the caller) and its clues
  */
 function buildClues(size: number): { grid: number[][], clues: GeneratorClue[] } {
-    const grid = fillGrid(size)
+	const grid = fillGrid(size)
 
-    const clues: GeneratorClue[] = []
-    forEach2D(grid, (value, row, col) => {
-        clues.push({
-            row, col, value,
-            type: 'value'
-        })
+	const clues: GeneratorClue[] = []
+	forEach2D(grid, (value, row, col) => {
+		clues.push({
+			row, col, value,
+			type: 'value'
+		})
 
-        if (col < size - 1) {
-            clues.push({
-                row, col, value: grid[row][col] > grid[row][col + 1] ? '>' : '<',
-                type: 'right'
-            })
-        }
+		if (col < size - 1) {
+			clues.push({
+				row, col, value: grid[row][col] > grid[row][col + 1] ? '>' : '<',
+				type: 'right'
+			})
+		}
 
-        if (row < size - 1) {
-            clues.push({
-                row, col, value: grid[row][col] > grid[row + 1][col] ? '>' : '<',
-                type: 'bottom'
-            })
-        }
-    })
+		if (row < size - 1) {
+			clues.push({
+				row, col, value: grid[row][col] > grid[row + 1][col] ? '>' : '<',
+				type: 'bottom'
+			})
+		}
+	})
 
-    return {grid, clues}
+	return {grid, clues}
 }

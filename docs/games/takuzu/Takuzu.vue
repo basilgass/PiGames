@@ -7,7 +7,7 @@ import type {Difficulty} from "../../../src/pigame.types"
 
 const puzzle = useTemplateRef<typeof TakuzuGrid>('grid')
 
-const size = ref(12)
+const size = ref(8)
 const difficulties = Object.keys(TAKUZU_PRESETS) as Difficulty[]
 const puzzleDifficulty = ref<Difficulty>('medium')
 

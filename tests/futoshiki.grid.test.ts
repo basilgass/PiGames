@@ -69,8 +69,8 @@ describe('Futoshiki - cell access', () => {
     test('getRow and getColumn work on the smallest grid, a 3x3', () => {
         const f = new Futoshiki().parse(text('1 _ _', '     ', '_ _ _', '     ', '_ _ _'))
 
-        expect(f.getRow(0).map(c => c.given)).toEqual([1, 0, 0])
-        expect(f.getColumn(0).map(c => c.given)).toEqual([1, 0, 0])
+        expect(f.getRow(0).map(c => c.given)).toEqual([1, null, null])
+        expect(f.getColumn(0).map(c => c.given)).toEqual([1, null, null])
     })
 
     test('getRow and getColumn reject an index outside the grid', () => {
@@ -104,7 +104,7 @@ describe('Futoshiki - building a puzzle by hand', () => {
             expect(line).toHaveLength(4)
             line.forEach((cell, col) => {
                 expect(cell).toEqual({
-                    row, col, given: 0, userValue: 0, userCandidates: 0, right: null, bottom: null,
+                    row, col, given: null, userValue: null, userCandidates: 0, right: null, bottom: null,
                     contradiction: {value: false, right: false, left: false, bottom: false, top: false}
                 })
             })
@@ -121,27 +121,28 @@ describe('Futoshiki - building a puzzle by hand', () => {
     test('setGiven and clearGiven change a single cell', () => {
         const f = new Futoshiki().emptyGrid(3).setGiven(1, 2, 3)
 
-        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 3], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[null, null, null], [null, null, 3], [null, null, null]])
 
         f.clearGiven(1, 2)
-        expect(givenGrid(f)).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+        expect(givenGrid(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 
     test('setGiven does not touch the user values', () => {
         const f = new Futoshiki().emptyGrid(3).setGiven(1, 2, 3)
 
-        expect(f.grid.flat().every(cell => cell.userValue === 0)).toBe(true)
+        expect(f.grid.flat().every(cell => cell.userValue === null)).toBe(true)
     })
 
-    test('setGiven accepts 0 to remove a given, rejects a value above the size and bad coordinates', () => {
+    test('setGiven accepts null to remove a given, rejects 0, a value above the size and bad coordinates', () => {
         const f = new Futoshiki().emptyGrid(3)
 
         f.setGiven(0, 0, 2)
-        f.setGiven(0, 0, 0)
-        expect(f.grid[0][0].given).toBe(0)
+        f.setGiven(0, 0, null)
+        expect(f.grid[0][0].given).toBeNull()
 
-        expect(() => f.setGiven(0, 0, -1)).toThrow(/given must be an integer between 0 and 3/)
-        expect(() => f.setGiven(0, 0, 4)).toThrow(/given must be an integer between 0 and 3/)
+        expect(() => f.setGiven(0, 0, 0)).toThrow(/given must be an integer between 1 and 3/)
+        expect(() => f.setGiven(0, 0, -1)).toThrow(/given must be an integer between 1 and 3/)
+        expect(() => f.setGiven(0, 0, 4)).toThrow(/given must be an integer between 1 and 3/)
         expect(() => f.setGiven(3, 0, 1)).toThrow(/row must be/)
         expect(() => f.setGiven(0, 3, 1)).toThrow(/col must be/)
     })
@@ -244,10 +245,10 @@ describe('Futoshiki - toPuzzle', () => {
         })
     })
 
-    test('keeps the empty cells as 0', () => {
+    test('keeps the empty cells as null', () => {
         const puzzle = new Futoshiki().parse(text('_<2 _', '     ', '_ _ _', '     ', '_ _ _')).toPuzzle()
 
-        expect(puzzle.givens).toEqual([[0, 2, 0], [0, 0, 0], [0, 0, 0]])
+        expect(puzzle.givens).toEqual([[null, 2, null], [null, null, null], [null, null, null]])
         expect(puzzle.inequalities.right).toEqual([['<', null, null], [null, null, null], [null, null, null]])
         expect(puzzle.inequalities.bottom).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
@@ -270,7 +271,7 @@ describe('Futoshiki - toPuzzle', () => {
         f.setGiven(0, 0, 2)
 
         // A value entered by the user must not appear in the puzzle, only the givens do.
-        expect(f.toPuzzle().givens).toEqual([[2, 0, 0], [0, 0, 0], [0, 0, 0]])
+        expect(f.toPuzzle().givens).toEqual([[2, null, null], [null, null, null], [null, null, null]])
     })
 
     test('has exactly the fields a solver needs', () => {

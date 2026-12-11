@@ -1,7 +1,7 @@
 <script setup lang="ts">
 
 import {Futoshiki, type FutoshikiCell as FutoshikiCellType, type FutoshikiConfig, type PuzzleEvent} from "../../../src"
-import {computed, onMounted, onUnmounted, ref, shallowRef} from "vue"
+import {onMounted, onUnmounted, ref, shallowRef} from "vue"
 import {createGrid, filter2D} from "../../../src/grid"
 import FutoshikiCell from "./FutoshikiCell.vue"
 
@@ -62,7 +62,7 @@ function nextHint() {
     const solution = futo.getSolution()
     if (solution === null) return
 
-    const availableCells = filter2D(futo.grid, cell => futo.getCellValue(cell) === 0)
+    const availableCells = filter2D(futo.grid, cell => futo.getCellValue(cell) === null)
     const cell = availableCells[Math.floor(Math.random() * availableCells.length)]
     return futo.setUserValue(cell.row, cell.col, solution[cell.row][cell.col])
   }
@@ -97,7 +97,7 @@ function clearCandidates() {
 function onValueClick(event: { row: number, col: number }) {
   const {row, col} = event
 
-  if (futo.grid[row][col].given !== 0) return
+  if (futo.grid[row][col].given !== null) return
 
   if (candidatesMode.value) {
     if (selected.value > 0) {
@@ -106,7 +106,8 @@ function onValueClick(event: { row: number, col: number }) {
       futo.clearUserCandidates(row, col)
     }
   } else {
-    const newValue = cells.value[row][col].userValue === selected.value ? 0 : selected.value
+		const selectedValue = selected.value === 0 ? null : selected.value
+    const newValue = cells.value[row][col].userValue === selectedValue ? null : selectedValue
     futo.setUserValue(row, col, newValue)
   }
 }

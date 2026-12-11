@@ -166,7 +166,7 @@ describe('solveFutoshiki - several solutions', () => {
 
         for (const {row, col} of result.ambiguousCells) {
             // A given is never ambiguous, and the value of an ambiguous cell really changes between solutions.
-            expect(p.givens[row][col]).toBe(0)
+            expect(p.givens[row][col]).toBeNull()
             expect(new Set(all.map(solution => solution[row][col])).size).toBeGreaterThan(1)
         }
     })
@@ -215,7 +215,7 @@ describe('solveFutoshiki - puzzles built like a generator does', () => {
     test('removing one given from a complete grid keeps the solution unique', () => {
         const puzzle = completePuzzle(5)
         const expected = puzzle.givens.map(row => [...row])
-        puzzle.givens[2][3] = 0
+        puzzle.givens[2][3] = null
 
         const result = solveFutoshiki(puzzle)
 
@@ -226,7 +226,7 @@ describe('solveFutoshiki - puzzles built like a generator does', () => {
     test('all the signs of a generated grid, with no given, are satisfiable', () => {
         for (const size of [2, 3, 4, 5, 6]) {
             const puzzle = completePuzzle(size)
-            puzzle.givens = puzzle.givens.map(row => row.map(() => 0))
+            puzzle.givens = puzzle.givens.map(row => row.map(() => null))
 
             expect(isValidSolution(puzzle, solveFutoshiki(puzzle).solution)).toBe(true)
         }
@@ -259,7 +259,7 @@ describe('solveFutoshiki - does not alter its input', () => {
         const {solution} = solveFutoshiki(puzzle)
 
         expect(solution).not.toBe(puzzle.givens)
-        expect(puzzle.givens).toEqual([[0, 2, 0], [0, 3, 0], [3, 1, 0]])
+        expect(puzzle.givens).toEqual([[null, 2, null], [null, 3, null], [3, 1, null]])
     })
 
     test('gives the same answer when called twice', () => {
@@ -311,7 +311,7 @@ describe('solveFutoshiki - compared with a brute force solver', () => {
             const elements: (() => void)[] = []
             for (let row = 0; row < size; row++) {
                 for (let col = 0; col < size; col++) {
-                    elements.push(() => puzzle.givens[row][col] = 0)
+                    elements.push(() => puzzle.givens[row][col] = null)
                     if (col < size - 1) elements.push(() => puzzle.inequalities.right[row][col] = null)
                     if (row < size - 1) elements.push(() => puzzle.inequalities.bottom[row][col] = null)
                 }
@@ -357,7 +357,7 @@ describe('solveFutoshiki - maxGuesses', () => {
 
             for (let row = 0; row < 6; row++) {
                 for (let col = 0; col < 6; col++) {
-                    removals.push(() => { puzzle.givens[row][col] = 0 })
+                    removals.push(() => { puzzle.givens[row][col] = null })
                     if (col < 5) removals.push(() => { puzzle.inequalities.right[row][col] = null })
                     if (row < 5) removals.push(() => { puzzle.inequalities.bottom[row][col] = null })
                 }
@@ -416,7 +416,7 @@ describe('solveFutoshiki - maxGuesses', () => {
 
             for (let row = 0; row < size; row++) {
                 for (let col = 0; col < size; col++) {
-                    if (random() < 0.6) puzzle.givens[row][col] = 0
+                    if (random() < 0.6) puzzle.givens[row][col] = null
                     if (random() < 0.5) puzzle.inequalities.right[row][col] = null
                     if (random() < 0.5) puzzle.inequalities.bottom[row][col] = null
                 }

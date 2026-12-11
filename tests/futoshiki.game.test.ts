@@ -112,7 +112,7 @@ describe('Futoshiki - the values of the player', () => {
         expect(f.getCellValue(f.grid[2][1])).toBe(2)
 
         f.clearUserValue(2, 1)
-        expect(f.grid[2][1].userValue).toBe(0)
+        expect(f.grid[2][1].userValue).toBeNull()
     })
 
     test('refuses a value outside 0..size', () => {
@@ -130,7 +130,7 @@ describe('Futoshiki - the values of the player', () => {
         const f = partial()
 
         expect(() => f.setUserValue(0, 0, 2)).toThrow()
-        expect(f.grid[0][0].userValue).toBe(0)
+        expect(f.grid[0][0].userValue).toBeNull()
         expect(f.getCellValue(f.grid[0][0])).toBe(1)
     })
 
@@ -293,7 +293,7 @@ describe('Futoshiki - the solution', () => {
         const solution = f.getSolution()!
 
         expect(solution).toHaveLength(5)
-        f.grid.flat().filter(cell => cell.given > 0)
+        f.grid.flat().filter(cell => cell.given !== null)
             .forEach(cell => expect(solution[cell.row][cell.col]).toBe(cell.given))
     })
 })
@@ -424,7 +424,7 @@ describe('Futoshiki - snapshot', () => {
         const snapshot = inProgress().toSnapshot()
 
         expect(snapshot.puzzle).toEqual(partial().toPuzzle())
-        expect(snapshot.userValues).toEqual([[0, 0, 0], [0, 0, 0], [0, 2, 2]])
+        expect(snapshot.userValues).toEqual([[null, null, null], [null, null, null], [null, 2, 2]])
         // The notes are a mask of bits: 1 and 3 are noted, so the bits 1 and 3 are set (2 + 8).
         expect(snapshot.userCandidates).toEqual([[0, 0, 0], [0, 0, 0], [0, 10, 0]])
     })
@@ -532,15 +532,15 @@ describe('Futoshiki - snapshot, invalid data', () => {
         ['an invalid puzzle: a wrong number of rows', s => { s.puzzle.givens.pop() }],
     ]
 
-    test('validateSnapshot says true for a valid snapshot', () => {
+    test('#validateSnapshot says true for a valid snapshot', () => {
         expect(partial().validateSnapshot(base())).toBe(true)
     })
 
-    test('validateSnapshot says true for a snapshot with no value and no note', () => {
+    test('#validateSnapshot says true for a snapshot with no value and no note', () => {
         expect(partial().validateSnapshot(partial().toSnapshot())).toBe(true)
     })
 
-    test.each(refused)('validateSnapshot refuses %s, with a message and without throwing', (_, change) => {
+    test.each(refused)('#validateSnapshot refuses %s, with a message and without throwing', (_, change) => {
         const result = partial().validateSnapshot(broken(change))
 
         expect(result).not.toBe(true)
@@ -603,7 +603,7 @@ describe('Futoshiki - fromPuzzle', () => {
         source.givens[2][1] = 1
         source.inequalities.right[0][0] = '<'
 
-        expect(f.grid[2][1].given).toBe(0)
+        expect(f.grid[2][1].given).toBeNull()
         expect(f.grid[0][0].right).toBeNull()
     })
 
@@ -615,7 +615,7 @@ describe('Futoshiki - fromPuzzle', () => {
 
         f.fromPuzzle(new Futoshiki().emptyGrid(3).toPuzzle())
 
-        expect(f.grid.flat().every(cell => cell.given === 0 && cell.userValue === 0 && cell.userCandidates === 0)).toBe(true)
+        expect(f.grid.flat().every(cell => cell.given === null && cell.userValue === null && cell.userCandidates === 0)).toBe(true)
         expect(f.getSolution()).toBeNull()
     })
 
@@ -640,8 +640,8 @@ describe('Futoshiki - fromPuzzle', () => {
             return () => new Futoshiki().fromPuzzle(bad)
         }
 
-        test.each([[12], [-1], [1.5]])('rejects the given %s', (value) => {
-            expect(fromBad(p => { p.givens[0][0] = value })).toThrow(/given value must be an integer between 0 and 3/)
+        test.each([[12], [0], [-1], [1.5]])('rejects the given %s', (value) => {
+            expect(fromBad(p => { p.givens[0][0] = value })).toThrow(/given value must be an integer between 1 and 3/)
         })
 
         test('rejects a sign that is not < or >', () => {

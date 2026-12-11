@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
 import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {HintType} from "../src/futoshiki/futoshiki.types"
+import type {FutoshikiDeductionTechnique, HintType} from "../src/futoshiki/futoshiki.types"
 
 /**
  * The hint of a game:
@@ -78,8 +78,8 @@ function needingGuess(size: number, count: number): Futoshiki[] {
 }
 
 /** Plays the hints, one after the other, until there is none; gives the hints. */
-function followHints(game: Futoshiki): HintType[] {
-    const hints: HintType[] = []
+function followHints(game: Futoshiki): HintType<FutoshikiDeductionTechnique>[] {
+    const hints: HintType<FutoshikiDeductionTechnique>[] = []
 
     for (let step = 0; step < game.size * game.size; step++) {
         const hint = game.hint()
@@ -101,7 +101,7 @@ describe('hint - the logic', () => {
         const game = partial()
         const hint = game.hint()!
 
-        expect(game.getCellValue(game.grid[hint.row][hint.col])).toBe(0)
+        expect(game.getCellValue(game.grid[hint.row][hint.col])).toBeNull()
         expect(hint.value).toBe(game.getSolution()![hint.row][hint.col])
     })
 
@@ -146,7 +146,7 @@ describe('hint - the logic', () => {
         const second = game.hint()!
 
         expect(`${second.row},${second.col}`).not.toBe(`${first.row},${first.col}`)
-        expect(game.getCellValue(game.grid[second.row][second.col])).toBe(0)
+        expect(game.getCellValue(game.grid[second.row][second.col])).toBeNull()
     })
 
     test('works when the player fills the cells in another order', () => {
@@ -247,7 +247,7 @@ describe('hint - following the hints', () => {
 
     test('the number of hints is the number of empty cells', () => {
         const game = generated(6, 5, {guesses: false})
-        const empty = game.grid.flat().filter(cell => cell.given === 0).length
+        const empty = game.grid.flat().filter(cell => cell.given === null).length
 
         expect(followHints(game)).toHaveLength(empty)
     })
@@ -262,7 +262,7 @@ describe('hint - following the hints', () => {
     test('a player who fills the cells in the reverse order still gets right hints', () => {
         const game = generated(6, 4, {guesses: false})
         const solution = game.getSolution()!
-        const empty = game.grid.flat().filter(cell => cell.given === 0)
+        const empty = game.grid.flat().filter(cell => cell.given === null)
 
         // The player writes half of the cells, starting from the end: the hints must stay right.
         for (const cell of empty.slice().reverse().slice(0, Math.floor(empty.length / 2))) {
@@ -307,7 +307,7 @@ describe('hint - a puzzle that needs a guess', () => {
         for (const game of needingGuess(6, 3)) {
             followHints(game)
 
-            expect(game.grid.flat().some(cell => game.getCellValue(cell) === 0)).toBe(true)
+            expect(game.grid.flat().some(cell => game.getCellValue(cell) === null)).toBe(true)
         }
     })
 })
@@ -316,7 +316,7 @@ describe('hint - after a guess of the player', () => {
     /** The player writes the right value in the first empty cell, as a guess that turns out to be good. */
     function guess(game: Futoshiki) {
         const solution = game.getSolution()!
-        const empty = game.grid.flat().find(cell => game.getCellValue(cell) === 0)!
+        const empty = game.grid.flat().find(cell => game.getCellValue(cell) === null)!
 
         game.setUserValue(empty.row, empty.col, solution[empty.row][empty.col])
     }

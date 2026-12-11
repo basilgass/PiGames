@@ -11,7 +11,7 @@ export function emptyPuzzle(size: number): FutoshikiPuzzle {
 
     return {
         size,
-        givens: grid(0),
+        givens: grid<number | null>(null),
         inequalities: {
             right: grid<FutoshikiInequalityType>(null),
             bottom: grid<FutoshikiInequalityType>(null)
@@ -32,7 +32,7 @@ export function puzzleOf(...lines: string[]): FutoshikiPuzzle {
     for (let row = 0; row < size; row++) {
         for (let col = 0; col < size; col++) {
             const value = at(2 * row, 2 * col)
-            puzzle.givens[row][col] = value === '_' || value === ' ' ? 0 : +value
+            puzzle.givens[row][col] = value === '_' || value === ' ' ? null : +value
 
             const right = at(2 * row, 2 * col + 1)
             puzzle.inequalities.right[row][col] = right === '<' || right === '>' ? right : null

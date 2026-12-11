@@ -26,7 +26,6 @@ export type {SolverDeduction, SolverResult} from "./futoshiki/futoshiki.solver"
 
 /** The types of the data that the game gives and receives. */
 export type {
-    CellDirection,
     FutoshikiCell,
     FutoshikiConfig,
     FutoshikiDeductionTechnique,
@@ -35,10 +34,14 @@ export type {
     FutoshikiSnapshot,
     HintKind,
     HintType,
+} from "./futoshiki/futoshiki.types"
+
+/** The types shared by the games: the coordinates, the sides of a cell, and the events of the history. */
+export type {CellDirection, Difficulty, RowCol} from "./types/game.types"
+export type {
     PuzzleEvent,
     PuzzleGridEvent,
     PuzzleListener,
     PuzzleUserEvent,
-    RecordItem,
-    RowCol
-} from "./futoshiki/futoshiki.types"
+    RecordItem
+} from "./types/history.types"

@@ -1,9 +1,10 @@
-import type {PuzzleEvent, PuzzleListener, RecordItem} from "../futoshiki/futoshiki.types"
-import type {TakuzuCell, TakuzuConfig, TakuzuPuzzle, TakuzuSnapshot} from "./Takuzu.types"
-import {createGrid, forEach2D, getNeighbours, isGridSquare, map2D, some2D} from "../grid"
+import type {TakuzuCell, TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle, TakuzuSnapshot} from "./Takuzu.types"
+import {createGrid, every2D, forEach2D, getNeighbours, isGridSquare, map2D, some2D} from "../grid"
 import {validateCoordinates, validateInteger, validateSize} from "../validate"
 import {generatorTakuzuPuzzle} from "./Takuzu.generator"
 import {solveTakuzu} from "./Takuzu.solver"
+import type {PuzzleEvent, PuzzleListener, RecordItem} from "../types/history.types"
+import type {HintType} from "../futoshiki/futoshiki.types"
 
 export class Takuzu {
 	/** The number of rows (and of columns) of the grid; 0 while the game is empty. */
@@ -213,7 +214,7 @@ export class Takuzu {
 
 		if (config.maxGuesses !== undefined) {
 			if (typeof config.maxGuesses === 'number' && config.maxGuesses >= 0) cfg.maxGuesses = config.maxGuesses
-			else throw new Error('config.maxGuesses must be non negative')
+			else throw new Error('config._maxGuesses must be non negative')
 		}
 
 		cfg.minDifficulty = validateInteger(config?.minDifficulty ?? 0, 0, 6, 'difficulty')
@@ -366,6 +367,25 @@ export class Takuzu {
 		return this
 	}
 
+	setUserCandidate(row: number, col: number, value: number | null): this {
+		validateCoordinates(this.#size, row, col)
+		this.#validateValue(value)
+
+		if (this.#cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
+
+		const prevValue = this.#cells[row][col].userCandidates
+
+		this.#cells[row][col].userCandidates = value
+		this.#changed([{
+			row, col,
+			prevValue,
+			nextValue: value,
+			kind: 'candidate'
+		}])
+
+		return this
+	}
+
 	#validateValue(value: number | null): number | null {
 		if (value !== null && value !== 0 && value !== 1) throw new Error('A value must be null, 0 or 1')
 
@@ -434,7 +454,7 @@ export class Takuzu {
 		forEach2D(this.#cells, cell => cell.contradiction.value = false)
 
 		// Check for neigbours
-		forEach2D(this.#cells, (cell, row, col)=>{
+		forEach2D(this.#cells, (cell, row, col) => {
 			const ref = this.getCellValue(cell)
 			if (ref === null) return
 
@@ -464,7 +484,7 @@ export class Takuzu {
 		})
 
 		// check the counting
-		for(let i = 0; i< this.#size; i++){
+		for (let i = 0; i < this.#size; i++) {
 
 			// Check the rows
 			const rows0 = this.#cells[i].filter(cell => this.getCellValue(cell) === 0)
@@ -478,12 +498,12 @@ export class Takuzu {
 			}
 
 			// check the cols
-			const cols0 = this.#cells.map(line=>line[i]).filter(cell => this.getCellValue(cell) === 0)
+			const cols0 = this.#cells.map(line => line[i]).filter(cell => this.getCellValue(cell) === 0)
 			if (cols0.length > this.#size / 2) {
 				cols0.forEach(cell => cell.contradiction.value = true)
 			}
 
-			const cols1 = this.#cells.map(line=>line[i]).filter(cell => this.getCellValue(cell) === 1)
+			const cols1 = this.#cells.map(line => line[i]).filter(cell => this.getCellValue(cell) === 1)
 			if (cols1.length > this.#size / 2) {
 				cols1.forEach(cell => cell.contradiction.value = true)
 			}
@@ -573,7 +593,7 @@ export class Takuzu {
 		forEach2D(this.#cells,
 			(cell, row, col) => {
 				const userValue = this.getCellValue(cell)
-				if (userValue !== 0 && userValue !== this.#solution[row][col]) arr.push(cell)
+				if (userValue !== null && userValue !== this.#solution[row][col]) arr.push(cell)
 			})
 
 		return arr
@@ -584,5 +604,162 @@ export class Takuzu {
 		if (!this.#isSolvable) return null
 
 		return this.#rating
+	}
+
+
+	undo(steps = 1): this {
+		validateInteger(steps, 1, this.#historyStack.length - this.#historyId, 'history steps')
+
+		const nextHistoryId = this.#historyId + steps
+		const historySteps: RecordItem[] = []
+
+		while (this.#historyId < nextHistoryId) {
+			const historyStep = this.#historyStack[this.#historyId]
+			historyStep.forEach(item => {
+				const {row, col, kind} = item
+				const prevValue = item.prevValue
+
+				if (kind === 'value') {
+					this.#cells[row][col].userValue = prevValue
+				} else if (kind === 'candidate') {
+					this.#cells[row][col].userCandidates = prevValue
+				}
+			})
+
+			this.#historyId++
+
+			// Reverse prevValue and nextValue for undo
+			historySteps.push(...historyStep.map(item => {
+				const {row, col, prevValue, kind, nextValue} = item
+				return {
+					row, col, kind, prevValue: nextValue, nextValue: prevValue
+				}
+			}))
+		}
+
+		this.#emit({type: 'user', changes: historySteps, source: 'undo'})
+
+		return this
+	}
+
+	/**
+	 * Does again the moves that `undo` has cancelled. Tells the listeners once (`user` event, source `redo`),
+	 * with the net change. The contradictions are not computed again.
+	 *
+	 * @param steps - the number of moves to do again; from 1 to what `canRedo` allows
+	 * @returns this game
+	 * @throws RangeError if there is nothing to do again, or not so many moves
+	 */
+	redo(steps = 1): this {
+		validateInteger(steps, 1, this.#historyId, 'history steps')
+
+		const prevHistoryId = this.#historyId - steps
+		const historySteps: RecordItem[] = []
+
+		while (this.#historyId > prevHistoryId) {
+			this.#historyId--
+
+			const historyStep = this.#historyStack[this.#historyId]
+
+			historyStep.forEach(item => {
+				const {row, col, kind} = item
+				const nextValue = item.nextValue === null ? 0 : item.nextValue
+
+				if (kind === 'value') {
+					this.#cells[row][col].userValue = nextValue
+				} else if (kind === 'candidate') {
+					this.#cells[row][col].userCandidates = nextValue
+				}
+
+			})
+
+			historySteps.push(...historyStep)
+		}
+
+		this.#emit({type: 'user', changes: historySteps, source: 'redo'})
+		return this
+	}
+
+	/**
+	 * Tells if there is a move to cancel.
+	 *
+	 * @returns true if `undo` can be called
+	 */
+	canUndo(): boolean {
+		return this.#historyId < this.#historyStack.length
+	}
+
+	/**
+	 * Tells if there is a cancelled move to do again.
+	 *
+	 * @returns true if `redo` can be called
+	 */
+	canRedo(): boolean {
+		return this.#historyId > 0
+	}
+
+	isSolved(): boolean {
+		// The solution must already be computed.
+		if (this.#isSolvable === null) this.hasUniqueSolution()
+
+		if (!this.#isSolvable) return false
+
+		return every2D(this.#cells, (value, row, col) => this.getCellValue(value) === this.#solution[row][col])
+	}
+
+	getSolution(): number[][] | null {
+		if (this.#isSolvable === null) this.hasUniqueSolution()
+		if (!this.#isSolvable) return null
+
+		return createGrid(this.#size, (row, col) => this.#solution[row][col])
+	}
+
+	hint(): HintType<TakuzuDeductionTechnique> | null {
+		if (this.#isSolvable === null) this.hasUniqueSolution()
+		if (!this.#isSolvable) return null
+
+		// Find a wrong cell
+		const cells = this.checkUserValues()
+		if (cells !== null && cells.length > 0) {
+			const {row, col} = cells[0]
+			return {
+				row,
+				col,
+				kind: 'wrong',
+				value: this.#solution[row][col]
+			}
+		}
+
+		// Next deductions
+		const deductions = solveTakuzu(this.toPuzzle(true), {trackDeductions: true}).deductions
+
+		for (const {row, col, value, technique: kind} of deductions) {
+			if (this.getCellValue(this.#cells[row][col]) === null) {
+				return {
+					row, col, kind, value
+				}
+			}
+		}
+
+		return null
+	}
+
+	clearAllUserCandidates(): this {
+		const historyStep: RecordItem[] = []
+		forEach2D(this.#cells, (cell, row, col) => {
+			if (cell.userCandidates !== null) {
+				historyStep.push({
+					row, col,
+					prevValue: cell.userCandidates,
+					nextValue: null,
+					kind: 'candidate'
+				})
+			}
+
+			cell.userCandidates = null
+		})
+
+		this.#changed(historyStep)
+		return this
 	}
 }

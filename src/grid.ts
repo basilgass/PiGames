@@ -1,4 +1,4 @@
-import type {CellDirection} from "./futoshiki/futoshiki.types"
+import type {CellDirection} from "./types/game.types"
 
 type ReadonlyGrid<T> = readonly (readonly T[])[]
 

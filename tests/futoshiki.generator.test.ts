@@ -38,7 +38,7 @@ function seededRandom(seed: number): () => number {
 
 const clone = (puzzle: FutoshikiPuzzle): FutoshikiPuzzle => structuredClone(puzzle)
 
-const countGivens = (puzzle: FutoshikiPuzzle): number => puzzle.givens.flat().filter(v => v !== 0).length
+const countGivens = (puzzle: FutoshikiPuzzle): number => puzzle.givens.flat().filter(v => v !== null).length
 const countSigns = (puzzle: FutoshikiPuzzle): number =>
     [...puzzle.inequalities.right.flat(), ...puzzle.inequalities.bottom.flat()].filter(s => s !== null).length
 
@@ -73,12 +73,14 @@ describe('generateFutoshikiPuzzle - shape', () => {
         }
     })
 
-    test.each([3, 4, 5, 6])('size %i: givens are 0 (hidden) or between 1 and size', (size) => {
+    test.each([3, 4, 5, 6])('size %i: givens are null (hidden) or between 1 and size', (size) => {
         const puzzle = generate(size)
 
         for (const value of puzzle.givens.flat()) {
+            if (value === null) continue
+
             expect(Number.isInteger(value)).toBe(true)
-            expect(value).toBeGreaterThanOrEqual(0)
+            expect(value).toBeGreaterThanOrEqual(1)
             expect(value).toBeLessThanOrEqual(size)
         }
     })
@@ -146,10 +148,10 @@ describe('generateFutoshikiPuzzle - minimality', () => {
 
         for (let row = 0; row < size; row++) {
             for (let col = 0; col < size; col++) {
-                if (puzzle.givens[row][col] === 0) continue
+                if (puzzle.givens[row][col] === null) continue
 
                 const weakened = clone(puzzle)
-                weakened.givens[row][col] = 0
+                weakened.givens[row][col] = null
 
                 expect(solveFutoshiki(weakened).unique, `given (${row},${col}) is useless`).toBe(false)
             }

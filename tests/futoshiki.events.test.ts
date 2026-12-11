@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
 import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {PuzzleEvent, PuzzleGridEvent, PuzzleUserEvent, RecordItem} from "../src/futoshiki/futoshiki.types"
+import type {PuzzleEvent, PuzzleGridEvent, PuzzleUserEvent, RecordItem} from "../src/types/history.types"
 
 /**
  * The events of a game: onChange(listener) gives back a function that removes the listener.
@@ -178,7 +178,7 @@ describe('events - the moves of the player', () => {
         expect(events[0]).toEqual({
             type: 'user',
             source: 'edit',
-            changes: [{row: 2, col: 1, kind: 'value', prevValue: 0, nextValue: 1}]
+            changes: [{row: 2, col: 1, kind: 'value', prevValue: null, nextValue: 1}]
         })
     })
 
@@ -192,14 +192,14 @@ describe('events - the moves of the player', () => {
         expect(short(events[0])).toEqual(['2,1 value 1->2'])
     })
 
-    test('clearUserValue is sent as a change to 0', () => {
+    test('clearUserValue is sent as a change to null', () => {
         const game = partial()
         game.setUserValue(2, 1, 1)
         const {events} = listen(game)
 
         game.clearUserValue(2, 1)
 
-        expect(short(events[0])).toEqual(['2,1 value 1->0'])
+        expect(short(events[0])).toEqual(['2,1 value 1->null'])
     })
 
     test('a note is sent with the masks of the notes', () => {
@@ -334,7 +334,7 @@ describe('events - undo and redo', () => {
         expect(events[0]).toEqual({
             type: 'user',
             source: 'undo',
-            changes: [{row: 2, col: 1, kind: 'value', prevValue: 1, nextValue: 0}]
+            changes: [{row: 2, col: 1, kind: 'value', prevValue: 1, nextValue: null}]
         })
     })
 
@@ -349,7 +349,7 @@ describe('events - undo and redo', () => {
         expect(events[0]).toEqual({
             type: 'user',
             source: 'redo',
-            changes: [{row: 2, col: 1, kind: 'value', prevValue: 0, nextValue: 1}]
+            changes: [{row: 2, col: 1, kind: 'value', prevValue: null, nextValue: 1}]
         })
     })
 
@@ -363,7 +363,7 @@ describe('events - undo and redo', () => {
         game.undo(3)
 
         expect(events).toHaveLength(1)
-        expect(short(events[0]).sort()).toEqual(['2,1 candidate 8->0', '2,1 value 1->0', '2,2 value 2->0'])
+        expect(short(events[0]).sort()).toEqual(['2,1 candidate 8->0', '2,1 value 1->null', '2,2 value 2->null'])
     })
 
     test('redo(2) sends one event too', () => {
@@ -376,7 +376,7 @@ describe('events - undo and redo', () => {
         game.redo(2)
 
         expect(events).toHaveLength(1)
-        expect(short(events[0])).toEqual(['2,1 value 0->1', '2,2 value 0->2'])
+        expect(short(events[0])).toEqual(['2,1 value null->1', '2,2 value null->2'])
     })
 
     test('a cell that changes several times gives one entry: the net change', () => {
@@ -389,10 +389,10 @@ describe('events - undo and redo', () => {
         game.undo(3)
         game.redo(3)
 
-        expect(events.map(short)).toEqual([['2,1 value 3->0'], ['2,1 value 0->3']])
+        expect(events.map(short)).toEqual([['2,1 value 3->null'], ['2,1 value null->3']])
     })
 
-    test('undo(2) of a cell that went 0, 1, 2 gives 2->0', () => {
+    test('undo(2) of a cell that went empty, 1, 2 gives 2->null', () => {
         const game = partial()
         game.setUserValue(2, 1, 1)
         game.setUserValue(2, 1, 2)
@@ -400,32 +400,32 @@ describe('events - undo and redo', () => {
 
         game.undo(2)
 
-        expect(short(events[0])).toEqual(['2,1 value 2->0'])
+        expect(short(events[0])).toEqual(['2,1 value 2->null'])
     })
 
     test('a cell that is back to its first value sends nothing', () => {
         const game = partial()
         game.setUserValue(2, 1, 1)
-        game.setUserValue(2, 1, 0)
+        game.setUserValue(2, 1, null)
         const {events} = listen(game)
 
         game.undo(2)
 
         expect(events).toHaveLength(0)
-        expect(value(game)).toBe(0)
+        expect(value(game)).toBeNull()
     })
 
     test('only the cells that really changed are listed', () => {
         const game = partial()
         game.setUserValue(2, 1, 1)
-        game.setUserValue(2, 1, 0)
+        game.setUserValue(2, 1, null)
         game.setUserValue(2, 2, 2)
         const {events} = listen(game)
 
         game.undo(3)
 
-        // The cell (2,1) is back to 0 after the three moves: only the cell (2,2) changed.
-        expect(short(events[0])).toEqual(['2,2 value 2->0'])
+        // The cell (2,1) is back to empty after the three moves: only the cell (2,2) changed.
+        expect(short(events[0])).toEqual(['2,2 value 2->null'])
     })
 
     test('a value and the notes of the same cell are two entries, with their own values', () => {
@@ -438,8 +438,8 @@ describe('events - undo and redo', () => {
         game.redo(2)
 
         expect(events.map(short)).toEqual([
-            ['2,1 candidate 4->0', '2,1 value 1->0'],
-            ['2,1 value 0->1', '2,1 candidate 0->4'],
+            ['2,1 candidate 4->0', '2,1 value 1->null'],
+            ['2,1 value null->1', '2,1 candidate 0->4'],
         ])
     })
 
@@ -473,7 +473,7 @@ describe('events - undo and redo', () => {
 describe('events - the state that the listener sees', () => {
     test('the change is already made when the listener is called', () => {
         const game = partial()
-        const seen: number[] = []
+        const seen: (number | null)[] = []
         game.onChange(() => seen.push(game.grid[2][1].userValue))
 
         game.setUserValue(2, 1, 1)
@@ -546,7 +546,7 @@ describe('events - the changes cannot be altered', () => {
         game.setUserValue(2, 1, 1)
         const changes = userEvent(events[0]).changes as RecordItem[]
 
-        expect(() => changes.push({row: 0, col: 0, kind: 'value', prevValue: 0, nextValue: 5})).toThrow(TypeError)
+        expect(() => changes.push({row: 0, col: 0, kind: 'value', prevValue: null, nextValue: 5})).toThrow(TypeError)
         expect(() => {
             changes[0].nextValue = 9
         }).toThrow(TypeError)
@@ -561,13 +561,13 @@ describe('events - the changes cannot be altered', () => {
         game.onChange(event => {
             const changes = userEvent(event).changes as RecordItem[]
             changes[0].nextValue = 9
-            changes.push({row: 0, col: 0, kind: 'value', prevValue: 0, nextValue: 5})
+            changes.push({row: 0, col: 0, kind: 'value', prevValue: null, nextValue: 5})
         })
         const {events} = listen(game)
 
         game.setUserValue(2, 1, 1)
 
-        expect(short(events[0])).toEqual(['2,1 value 0->1'])
+        expect(short(events[0])).toEqual(['2,1 value null->1'])
     })
 
     test('what a listener does to the event does not reach the history', () => {
@@ -582,7 +582,7 @@ describe('events - the changes cannot be altered', () => {
         game.redo()
         game.undo()
 
-        expect(game.grid[2][1].userValue).toBe(0)
+        expect(game.grid[2][1].userValue).toBeNull()
     })
 
     test('each listener has its own event object', () => {
@@ -883,7 +883,7 @@ describe('events - without listener', () => {
         game.setUserValue(2, 1, 1)
         game.undo()
 
-        expect(game.grid[2][1].userValue).toBe(0)
+        expect(game.grid[2][1].userValue).toBeNull()
     })
 
     test('the listeners can be added after some moves: they only receive what comes next', () => {

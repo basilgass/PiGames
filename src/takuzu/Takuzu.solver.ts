@@ -1,7 +1,8 @@
-import {type SolverDeduction, UnsolvableError} from "../futoshiki/futoshiki.solver"
-import type {CellDirection, RowCol} from "../futoshiki/futoshiki.types"
 import type {TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle} from "./Takuzu.types"
 import {createGrid, forEach2D, getAdjacentCells, getNeighbours, type GridCellAdjacent} from "../grid"
+import type {CellDirection, RowCol} from "../types/game.types"
+import {UnsolvableError} from "../pigame.errors"
+import type {SolverDeduction} from "../types/solver.types"
 
 
 export function solveTakuzu(puzzle: TakuzuPuzzle, config?: Partial<TakuzuConfig>): SolverResult {

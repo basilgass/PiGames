@@ -1,11 +1,11 @@
-import type {RowCol} from "../futoshiki/futoshiki.types"
-import type {Difficulty} from "../pigame.types"
 import {validateInteger, validateSize} from "../validate"
 import type {Takuzu} from "./Takuzu"
 import type {TakuzuConfig, TakuzuPuzzle} from "./Takuzu.types"
 import {shuffleArray} from "../HelpersFunction"
 import {solveTakuzu} from "./Takuzu.solver"
 import {forEach2D} from "../grid"
+import type {Difficulty, RowCol} from "../types/game.types"
+import {RandomFillAttemps} from "../pigame.errors"
 
 interface GeneratorValueClue extends RowCol {
 	type: 'value',
@@ -94,10 +94,6 @@ function buildClues(size: number): { grid: (number | null)[][], clues: Generator
 	})
 
 	return {grid, clues}
-}
-
-class RandomFillAttemps extends Error {
-
 }
 
 function fillTakuzuAttempts(size: number) {

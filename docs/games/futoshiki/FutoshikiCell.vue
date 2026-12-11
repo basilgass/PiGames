@@ -6,73 +6,73 @@ import {bits} from "../../../src/bits"
 import {type FutoshikiCell} from "../../../src"
 
 const props = defineProps<{
-  size: number,
-  cell: FutoshikiCell,
-  highlight: number,
+	size: number,
+	cell: FutoshikiCell,
+	highlight: number,
 }>()
 
 const cellClass = computed(() => {
-  const classes = []
+	const classes = []
 
-  // Add cursor
-  classes.push(props.cell.given > 0 ? 'cursor-not-allowed' : 'cursor-pointer')
+	// Add cursor
+	classes.push(props.cell.given !== null ? 'cursor-not-allowed' : 'cursor-pointer')
 
-  // Has errors
-  if (props.cell.contradiction.value) {
-    classes.push('text-red-600 bg-red-50 border-red-800')
-  } else if (props.highlight === cellValue.value) {
-    classes.push('bg-slate-500')
-  } else if (props.cell.given > 0) {
-    classes.push('font-bold')
-  }
+	// Has errors
+	if (props.cell.contradiction.value) {
+		classes.push('text-red-600 bg-red-50 border-red-800')
+	} else if (props.highlight === cellValue.value) {
+		classes.push('bg-slate-500')
+	} else if (props.cell.given !== null) {
+		classes.push('font-bold')
+	}
 
-  return classes.join(' ')
+	return classes.join(' ')
 })
 
 const inequalityRight = computed(() => {
-  return inequalityClass('right')
+	return inequalityClass('right')
 })
 const inequalityBottom = computed(() => {
-  return inequalityClass('bottom')
+	return inequalityClass('bottom')
 })
 
 function inequalityClass(direction: 'right' | 'bottom'): { class: string, width: number } {
-  if (
-      (direction === 'right' && props.cell.contradiction.right)
-      ||
-      (direction === 'bottom' && props.cell.contradiction.bottom)
-  ) return {
-    class: 'font-bold text-red-600 bg-red-700/20',
-    width: 3
-  }
+	if (
+			(direction === 'right' && props.cell.contradiction.right)
+			||
+			(direction === 'bottom' && props.cell.contradiction.bottom)
+	) return {
+		class: 'font-bold text-red-600 bg-red-700/20',
+		width: 3
+	}
 
-  return {class: '', width: 1.5}
+	return {class: '', width: 1.5}
 }
 
 const cellValue = computed(() => {
-  const v = props.cell.given > 0 ? props.cell.given : props.cell.userValue
-  return v > 0 ? v : ""
+	const v = props.cell.given !== null ? props.cell.given : props.cell.userValue
+	return v !== null ? v : ""
 })
 
 const candidates = computed(() => {
-  if (cellValue.value !== '') return []
+	if (cellValue.value !== '') return []
 
-  return bits.values(props.cell.userCandidates)
+	return bits.values(props.cell.userCandidates)
 })
 
 const rightRotation = computed(() => {
-  if (props.cell.right === null) return null
+	if (props.cell.right === null) return null
 
-  return props.cell.right === '<' ? 0 : 180
+	return props.cell.right === '<' ? 0 : 180
 })
 
 const bottomRotation = computed(() => {
-  if (props.cell.bottom === null) return null
-  return props.cell.bottom === '<' ? 90 : 270
+	if (props.cell.bottom === null) return null
+	return props.cell.bottom === '<' ? 90 : 270
 })
 
 const emit = defineEmits<{
-  'onValueClick': [e: { row: number, col: number }],
+	'onValueClick': [e: { row: number, col: number }],
 }>()
 </script>
 

@@ -41,7 +41,7 @@ function generate(size: number, seed: number, config: Partial<FutoshikiConfig>):
     return puzzle
 }
 
-const countGivens = (puzzle: FutoshikiPuzzle) => puzzle.givens.flat().filter(value => value !== 0).length
+const countGivens = (puzzle: FutoshikiPuzzle) => puzzle.givens.flat().filter(value => value !== null).length
 const countSigns = (puzzle: FutoshikiPuzzle) =>
     [...puzzle.inequalities.right.flat(), ...puzzle.inequalities.bottom.flat()].filter(sign => sign !== null).length
 
@@ -190,7 +190,7 @@ describe('clueWeight - the puzzle keeps its guarantees', () => {
         expect(solveFutoshiki(puzzle, {guesses: false}).unique).toBe(true)
     })
 
-    test('no sign leaves the grid, and the values are from 0 to the size', () => {
+    test('no sign leaves the grid, and the values are null or from 1 to the size', () => {
         const size = 6
         const puzzle = generate(size, 5, {...ZEN, clueWeight: {values: 1, signs: 4}})
 
@@ -199,7 +199,9 @@ describe('clueWeight - the puzzle keeps its guarantees', () => {
             expect(puzzle.inequalities.bottom[size - 1][i]).toBeNull()
         }
         for (const value of puzzle.givens.flat()) {
-            expect(value).toBeGreaterThanOrEqual(0)
+            if (value === null) continue
+
+            expect(value).toBeGreaterThanOrEqual(1)
             expect(value).toBeLessThanOrEqual(size)
         }
     })

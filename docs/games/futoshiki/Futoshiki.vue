@@ -3,7 +3,7 @@
 import {onMounted, ref, useTemplateRef} from "vue"
 import FutoshikiGrid from "./FutoshikiGrid.vue"
 import {FUTOSHIKI_PRESETS} from "../../../src/futoshiki/futoshiki.generator"
-import type {Difficulty} from "../../../src/pigame.types"
+import type {Difficulty} from "../../../src/types/game.types"
 
 const puzzle = useTemplateRef<typeof FutoshikiGrid>('grid')
 
@@ -13,14 +13,14 @@ const difficulties = Object.keys(FUTOSHIKI_PRESETS) as Difficulty[]
 const puzzleDifficulty = ref<Difficulty>('medium')
 
 function newGame() {
-  if (!puzzle.value) return
+	if (!puzzle.value) return
 
-  const config = FUTOSHIKI_PRESETS[puzzleDifficulty.value]
-  puzzle.value.newGame(size.value, config)
+	const config = FUTOSHIKI_PRESETS[puzzleDifficulty.value]
+	puzzle.value.newGame(size.value, config)
 }
 
 onMounted(() => {
-  newGame()
+	newGame()
 })
 </script>
 

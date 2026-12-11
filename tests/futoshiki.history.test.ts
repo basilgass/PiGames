@@ -65,7 +65,7 @@ describe('history - the values of the player', () => {
         expect(game.canRedo()).toBe(false)
 
         game.undo()
-        expect(value(game, 2, 1)).toBe(0)
+        expect(value(game, 2, 1)).toBeNull()
         expect(game.canUndo()).toBe(false)
         expect(game.canRedo()).toBe(true)
 
@@ -89,7 +89,7 @@ describe('history - the values of the player', () => {
         game.setUserValue(2, 2, 2)
 
         game.undo(2)
-        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([0, 0])
+        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([null, null])
 
         game.redo(2)
         expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, 2])
@@ -102,7 +102,7 @@ describe('history - the values of the player', () => {
 
         game.undo()
 
-        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, 0])
+        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, null])
     })
 
     test('a cell that changes three times comes back to its first value, step by step', () => {
@@ -116,7 +116,7 @@ describe('history - the values of the player', () => {
         game.undo()
         expect(value(game, 2, 1)).toBe(1)
         game.undo()
-        expect(value(game, 2, 1)).toBe(0)
+        expect(value(game, 2, 1)).toBeNull()
     })
 
     test('clearUserValue is a move: it can be cancelled', () => {
@@ -136,7 +136,7 @@ describe('history - the values of the player', () => {
 
         game.undo()
 
-        expect(value(game, 2, 1)).toBe(0)
+        expect(value(game, 2, 1)).toBeNull()
         expect(game.canUndo()).toBe(false)
     })
 
@@ -190,10 +190,10 @@ describe('history - a new move after an undo', () => {
         game.setUserValue(2, 2, 3)
 
         game.undo()
-        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, 0])
+        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, null])
 
         game.undo()
-        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([0, 0])
+        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([null, null])
         expect(game.canUndo()).toBe(false)
     })
 
@@ -203,7 +203,7 @@ describe('history - a new move after an undo', () => {
         game.undo()
 
         // The cell is already empty: nothing changes.
-        game.setUserValue(2, 1, 0)
+        game.setUserValue(2, 1, null)
 
         expect(game.canRedo()).toBe(true)
     })
@@ -273,7 +273,7 @@ describe('history - the notes of the player', () => {
         expect([value(game, 2, 1), mask(game, 2, 1)]).toEqual([1, 0])
 
         game.undo()
-        expect([value(game, 2, 1), mask(game, 2, 1)]).toEqual([0, 0])
+        expect([value(game, 2, 1), mask(game, 2, 1)]).toEqual([null, 0])
 
         game.redo(2)
         expect([value(game, 2, 1), mask(game, 2, 1)]).toEqual([1, 4])
@@ -427,7 +427,7 @@ describe('history - the number of steps', () => {
         game.setUserValue(2, 1, 3)
 
         game.undo(2)
-        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, 0])
+        expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, null])
 
         game.redo()
         expect([value(game, 2, 1), value(game, 2, 2)]).toEqual([1, 2])
@@ -527,7 +527,7 @@ describe('history - when the whole game is replaced', () => {
 
         // Only the move after the restoration is cancelled: the restored value stays.
         expect(value(restored, 2, 1)).toBe(1)
-        expect(value(restored, 2, 2)).toBe(0)
+        expect(value(restored, 2, 2)).toBeNull()
     })
 
     test('a replacement that is refused keeps the history', () => {
@@ -583,7 +583,7 @@ describe('history - the contradictions', () => {
         game.undo()
 
         // The value is gone, but the flag is still there until the next validation.
-        expect(value(game, 2, 1)).toBe(0)
+        expect(value(game, 2, 1)).toBeNull()
         expect(game.hasContradiction(game.grid[2][1])).toBe(true)
 
         game.validateUserValues()

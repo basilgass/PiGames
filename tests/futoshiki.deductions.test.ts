@@ -32,7 +32,7 @@ function seededRandom(seed: number): () => number {
 
 const track = {trackDeductions: true}
 const key = (d: { row: number, col: number }) => `${d.row},${d.col}`
-const emptyCells = (puzzle: FutoshikiPuzzle) => puzzle.givens.flat().filter(value => value === 0).length
+const emptyCells = (puzzle: FutoshikiPuzzle) => puzzle.givens.flat().filter(value => value === null).length
 const needsGuess = (puzzle: FutoshikiPuzzle) => !solveFutoshiki(puzzle, {guesses: false}).unique
 
 /** Generates puzzles with a seeded Math.random, and keeps the ones that match the filter. */
@@ -103,7 +103,7 @@ describe('deductions - what the list holds', () => {
         const puzzle = puzzleOf('1 2 3', '     ', '2 3 1', '     ', '3 _ _')
 
         for (const d of solveFutoshiki(puzzle, track).deductions) {
-            expect(puzzle.givens[d.row][d.col], `cell ${key(d)}`).toBe(0)
+            expect(puzzle.givens[d.row][d.col], `cell ${key(d)}`).toBeNull()
         }
     })
 
@@ -265,7 +265,7 @@ describe('deductions - a puzzle that needs a guess', () => {
             const {deductions} = solveFutoshiki(puzzle, track)
             const found = new Set(deductions.map(key))
             const left = puzzle.givens.flatMap((line, row) => line.map((value, col) => ({row, col, value})))
-                .filter(cell => cell.value === 0 && !found.has(key(cell)))
+                .filter(cell => cell.value === null && !found.has(key(cell)))
 
             // Some cells are left for the guess: a puzzle that the logic solves would not need it.
             expect(left.length).toBeGreaterThan(0)
