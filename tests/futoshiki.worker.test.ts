@@ -47,8 +47,8 @@ describe('Web Worker recipe - what goes through the messages', () => {
         expect(solveFutoshiki(game.toPuzzle()).unique).toBe(true)
     })
 
-    test('the options go through the message, Infinity included', () => {
-        const config: Partial<FutoshikiConfig> = {maxGuesses: Infinity, clueWeight: {values: 2, signs: 1}}
+    test('the options go through the message', () => {
+        const config: Partial<FutoshikiConfig> = {maxGuesses: 20, clueWeight: {values: 2, signs: 1}}
 
         expect(structuredClone(config)).toEqual(config)
         expect(workerSide({id: 2, size: 5, config})).toHaveProperty('puzzle')

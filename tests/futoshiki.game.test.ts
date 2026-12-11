@@ -532,19 +532,16 @@ describe('Futoshiki - snapshot, invalid data', () => {
         ['an invalid puzzle: a wrong number of rows', s => { s.puzzle.givens.pop() }],
     ]
 
-    test('#validateSnapshot says true for a valid snapshot', () => {
-        expect(partial().validateSnapshot(base())).toBe(true)
+    test('isValidSnapshot says true for a valid snapshot', () => {
+        expect(partial().isValidSnapshot(base())).toBe(true)
     })
 
-    test('#validateSnapshot says true for a snapshot with no value and no note', () => {
-        expect(partial().validateSnapshot(partial().toSnapshot())).toBe(true)
+    test('isValidSnapshot says true for a snapshot with no value and no note', () => {
+        expect(partial().isValidSnapshot(partial().toSnapshot())).toBe(true)
     })
 
-    test.each(refused)('#validateSnapshot refuses %s, with a message and without throwing', (_, change) => {
-        const result = partial().validateSnapshot(broken(change))
-
-        expect(result).not.toBe(true)
-        expect(typeof result).toBe('string')
+    test.each(refused)('isValidSnapshot refuses %s, without throwing', (_, change) => {
+        expect(partial().isValidSnapshot(broken(change))).toBe(false)
     })
 
     test.each(refused)('fromSnapshot refuses %s', (_, change) => {
@@ -641,7 +638,7 @@ describe('Futoshiki - fromPuzzle', () => {
         }
 
         test.each([[12], [0], [-1], [1.5]])('rejects the given %s', (value) => {
-            expect(fromBad(p => { p.givens[0][0] = value })).toThrow(/given value must be an integer between 1 and 3/)
+            expect(fromBad(p => { p.givens[0][0] = value })).toThrow(/value is not compatible/)
         })
 
         test('rejects a sign that is not < or >', () => {
@@ -650,8 +647,8 @@ describe('Futoshiki - fromPuzzle', () => {
         })
 
         test('rejects a sign on the last column or on the last row', () => {
-            expect(fromBad(p => { p.inequalities.right[0][2] = '<' })).toThrow(/inequalities are incorrect/)
-            expect(fromBad(p => { p.inequalities.bottom[2][0] = '<' })).toThrow(/inequalities are incorrect/)
+            expect(fromBad(p => { p.inequalities.right[0][2] = '<' })).toThrow(/No inequalities in the last column/)
+            expect(fromBad(p => { p.inequalities.bottom[2][0] = '<' })).toThrow(/No inequalities in the last row/)
         })
 
         test('accepts a sign below a cell of the last column, and a sign right of a cell of the last row', () => {
@@ -662,16 +659,16 @@ describe('Futoshiki - fromPuzzle', () => {
             expect(() => new Futoshiki().fromPuzzle(ok)).not.toThrow()
         })
 
-        test('rejects arrays with a wrong number of rows', () => {
-            expect(fromBad(p => { p.givens.pop() })).toThrow(/number of rows/)
-            expect(fromBad(p => { p.inequalities.right.pop() })).toThrow(/number of rows/)
-            expect(fromBad(p => { p.inequalities.bottom.pop() })).toThrow(/number of rows/)
+        test('rejects arrays that are not square (a missing row)', () => {
+            expect(fromBad(p => { p.givens.pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.inequalities.right.pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.inequalities.bottom.pop() })).toThrow(/must be a square grid/)
         })
 
-        test('rejects arrays with a wrong number of columns', () => {
-            expect(fromBad(p => { p.givens[1].pop() })).toThrow(/number of cols/)
-            expect(fromBad(p => { p.inequalities.right[1].pop() })).toThrow(/number of cols/)
-            expect(fromBad(p => { p.inequalities.bottom[1].pop() })).toThrow(/number of cols/)
+        test('rejects arrays that are not square (a short row)', () => {
+            expect(fromBad(p => { p.givens[1].pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.inequalities.right[1].pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.inequalities.bottom[1].pop() })).toThrow(/must be a square grid/)
         })
 
         test('a refused puzzle leaves the current game untouched', () => {

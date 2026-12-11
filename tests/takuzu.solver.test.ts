@@ -83,7 +83,6 @@ describe('solveTakuzu - logic only', () => {
     test.each(Object.entries(LOGIC_PUZZLES))('%s: guesses are not needed, so none are allowed', (_name, grid) => {
         const [expected] = bruteForceTakuzu(grid)
 
-        expect(solveTakuzu(puzzleOf(grid), {guesses: false}).solution).toEqual(expected)
         expect(solveTakuzu(puzzleOf(grid), {maxGuesses: 0}).solution).toEqual(expected)
     })
 
@@ -136,7 +135,7 @@ describe('solveTakuzu - guesses', () => {
     })
 
     test.each(Object.entries(GUESS_PUZZLES))('%s: stops without a verdict when guesses are disabled', (_name, grid) => {
-        for (const config of [{guesses: false}, {maxGuesses: 0}]) {
+        for (const config of [{maxGuesses: 0}]) {
             const result = solveTakuzu(puzzleOf(grid), config)
 
             expect(result.solution, JSON.stringify(config)).toBeNull()
@@ -280,7 +279,7 @@ describe('solveTakuzu - deductions', () => {
     test('are the same with or without guesses', () => {
         const puzzle = puzzleOf(GUESS_PUZZLES['6x6'])
 
-        expect(solveTakuzu(puzzle, {trackDeductions: true, guesses: false}).deductions)
+        expect(solveTakuzu(puzzle, {trackDeductions: true, maxGuesses: 0}).deductions)
             .toEqual(solveTakuzu(puzzle, {trackDeductions: true}).deductions)
     })
 

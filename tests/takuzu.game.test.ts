@@ -21,6 +21,8 @@ const emptyText = (size: number) => text(...Array.from({length: size}, () => '_'
 /** The values of a text, read here so that the tests do not depend on `parse`. */
 const valuesOf = (t: string): Values => t.split('\n').map(line => line.split('').map(c => c === '_' ? null : Number(c)))
 const blankValues = (size = N): Values => Array.from({length: size}, () => new Array<number | null>(size).fill(null))
+/** A grid of empty notes (the mask 0). */
+const blankMasks = (size = N): number[][] => Array.from({length: size}, () => new Array<number>(size).fill(0))
 /** A copy of the values with some cells changed: [row, col, value]. */
 const withValues = (values: Values, ...changes: [number, number, number | null][]): Values => {
     const copy = values.map(row => [...row])
@@ -67,7 +69,7 @@ describe('Takuzu.emptyGrid', () => {
                 row: r, col: c,
                 given: null,
                 userValue: null,
-                userCandidates: null,
+                userCandidates: 0,
                 contradiction: {value: false},
             })
         }))
@@ -468,13 +470,14 @@ describe('Takuzu.toSnapshot', () => {
     /** A game with a few values of the player. */
     const inProgress = () => new Takuzu().parse(PUZZLE).setUserValue(0, 0, 1).setUserValue(3, 2, 0)
 
-    test('has an id, the puzzle and the values of the player', () => {
+    test('has an id, the puzzle, the values and the notes of the player', () => {
         const snapshot = inProgress().toSnapshot()
 
-        expect(Object.keys(snapshot).sort()).toEqual(['id', 'puzzle', 'userValues'])
+        expect(Object.keys(snapshot).sort()).toEqual(['id', 'puzzle', 'userCandidates', 'userValues'])
         expect(snapshot.id).toBe('')
         expect(snapshot.puzzle).toEqual({size: N, givens: GIVENS})
         expect(snapshot.userValues).toEqual(withValues(blankValues(), [0, 0, 1], [3, 2, 0]))
+        expect(snapshot.userCandidates).toEqual(blankMasks())
     })
 
     test('keeps the id that is given', () => {
@@ -582,12 +585,14 @@ describe('Takuzu.fromSnapshot - wrong snapshots', () => {
         id: 'x',
         puzzle: {size: N, givens: withValues(GIVENS)},
         userValues: blankValues(),
+        userCandidates: blankMasks(),
     })
 
     const wrong: [string, (s: TakuzuSnapshot) => void][] = [
         ['a puzzle with an odd size', s => {
             s.puzzle = {size: 9, givens: blankValues(9)}
             s.userValues = blankValues(9)
+            s.userCandidates = blankMasks(9)
         }],
         ['a value in the puzzle that is not 0, 1 or null', s => {
             s.puzzle.givens[0][0] = 2
@@ -607,6 +612,27 @@ describe('Takuzu.fromSnapshot - wrong snapshots', () => {
         ['an id that is not a text', s => {
             (s as unknown as { id: unknown }).id = 12
         }],
+        ['notes of another size', s => {
+            s.userCandidates = blankMasks(N + 2)
+        }],
+        ['notes that are not square', s => {
+            s.userCandidates[1] = [0]
+        }],
+        ['missing notes', s => {
+            delete (s as Partial<TakuzuSnapshot>).userCandidates
+        }],
+        ['a note on a value that is not 0 or 1', s => {
+            s.userCandidates[0][0] = 0b100
+        }],
+        ['negative notes', s => {
+            s.userCandidates[0][0] = -1
+        }],
+        ['decimal notes', s => {
+            s.userCandidates[0][0] = 1.5
+        }],
+        ['a note on a given cell', s => {
+            s.userCandidates[0][2] = 0b10
+        }],
     ]
 
     test.each(wrong)('refuses %s, and keeps the game as it was', (_name, damage) => {
@@ -620,14 +646,166 @@ describe('Takuzu.fromSnapshot - wrong snapshots', () => {
         expect(givenGrid(t)).toEqual(GIVENS)
     })
 
-    test('#validateSnapshot says true for a good snapshot', () => {
-        expect(new Takuzu().validateSnapshot(base())).toBe(true)
+    test('isValidSnapshot says true for a good snapshot', () => {
+        expect(new Takuzu().isValidSnapshot(base())).toBe(true)
     })
 
-    test.each(wrong)('#validateSnapshot gives a message for %s', (_name, damage) => {
+    test.each(wrong)('isValidSnapshot says false for %s, and fromSnapshot throws a message', (_name, damage) => {
         const snapshot = base()
         damage(snapshot)
 
-        expect(typeof new Takuzu().validateSnapshot(snapshot)).toBe('string')
+        expect(new Takuzu().isValidSnapshot(snapshot)).toBe(false)
+        expect(() => new Takuzu().fromSnapshot(snapshot)).toThrow(/.+/)
+    })
+})
+
+describe('Takuzu.share', () => {
+    test('writes the givens, in the format of parse', () => {
+        expect(new Takuzu().parse(PUZZLE).share()).toBe(PUZZLE)
+    })
+
+    test('every line has one character per cell', () => {
+        const rows = new Takuzu().parse(PUZZLE).share().split('\n')
+
+        expect(rows).toHaveLength(N)
+        rows.forEach(row => expect(row).toHaveLength(N))
+    })
+
+    test.each([MIN_SIZE, N, MAX_SIZE])('an empty grid of size %i is only made of _', (size) => {
+        expect(new Takuzu().emptyGrid(size).share()).toBe(emptyText(size))
+    })
+
+    test('a given 0 is written 0, not _', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(t.share().split('\n')[2][0]).toBe('0')
+    })
+
+    test('parse(share()) gives back the same puzzle', () => {
+        const t = new Takuzu().parse(PUZZLE)
+
+        expect(new Takuzu().parse(t.share()).toPuzzle()).toEqual(t.toPuzzle())
+    })
+
+    test('a generated puzzle survives the round trip', () => {
+        for (const size of [4, 6]) {
+            const t = new Takuzu().generate(size)
+
+            expect(new Takuzu().parse(t.share()).toPuzzle(), `size ${size}`).toEqual(t.toPuzzle())
+        }
+    }, 30000)
+
+    test('shares the givens only, never the values of the player', () => {
+        const t = new Takuzu().parse(PUZZLE)
+        const before = t.share()
+
+        t.setUserValue(0, 0, 1)
+
+        expect(t.share()).toBe(before)
+    })
+
+    test('does not change the game', () => {
+        const t = new Takuzu().parse(PUZZLE)
+        const puzzle = t.toPuzzle()
+
+        t.share()
+
+        expect(t.toPuzzle()).toEqual(puzzle)
+    })
+})
+
+describe('Takuzu - notes of the player', () => {
+    /** The cell (0,0) is empty in PUZZLE, the cell (0,2) is a given. */
+    const game = () => new Takuzu().parse(PUZZLE)
+    const masks = (t: Takuzu) => t.grid.map(row => row.map(cell => cell.userCandidates))
+
+    test('a note on 0 is the bit 0, a note on 1 is the bit 1', () => {
+        const t = game()
+
+        t.toggleUserCandidate(0, 0, 0)
+        expect(t.grid[0][0].userCandidates).toBe(0b01)
+
+        t.toggleUserCandidate(0, 0, 1)
+        expect(t.grid[0][0].userCandidates).toBe(0b11)
+    })
+
+    test('getUserCandidates lists the noted values, 0 included', () => {
+        const t = game()
+
+        expect(t.getUserCandidates(0, 0)).toEqual([])
+
+        t.toggleUserCandidate(0, 0, 0)
+        expect(t.getUserCandidates(0, 0)).toEqual([0])
+
+        t.toggleUserCandidate(0, 0, 1)
+        expect(t.getUserCandidates(0, 0)).toEqual([0, 1])
+
+        t.toggleUserCandidate(0, 0, 0)
+        expect(t.getUserCandidates(0, 0)).toEqual([1])
+    })
+
+    test('toggling the same value twice gives back an empty note', () => {
+        const t = game().toggleUserCandidate(0, 0, 1).toggleUserCandidate(0, 0, 1)
+
+        expect(t.grid[0][0].userCandidates).toBe(0)
+    })
+
+    test('refuses a value that is not 0 or 1, and a given cell', () => {
+        const t = game()
+
+        expect(() => t.toggleUserCandidate(0, 0, 2)).toThrow(RangeError)
+        expect(() => t.toggleUserCandidate(0, 0, -1)).toThrow(RangeError)
+        expect(() => t.toggleUserCandidate(0, 2, 1)).toThrow()
+        expect(() => t.toggleUserCandidate(N, 0, 1)).toThrow(RangeError)
+        expect(t.grid[0][0].userCandidates).toBe(0)
+    })
+
+    test('clearUserCandidates removes the notes of one cell and keeps the value of the player', () => {
+        const t = game().setUserValue(0, 0, 1).toggleUserCandidate(0, 0, 0).toggleUserCandidate(1, 0, 1)
+
+        t.clearUserCandidates(0, 0)
+
+        expect(t.grid[0][0].userCandidates).toBe(0)
+        expect(t.grid[0][0].userValue).toBe(1)
+        expect(t.grid[1][0].userCandidates).toBe(0b10)
+    })
+
+    test('clearAllUserCandidates removes every note', () => {
+        const t = game().toggleUserCandidate(0, 0, 0).toggleUserCandidate(1, 0, 1).toggleUserCandidate(5, 5, 0)
+
+        t.clearAllUserCandidates()
+
+        expect(masks(t)).toEqual(blankMasks())
+    })
+
+    test('a note is a move of the history: undo and redo', () => {
+        const t = game().toggleUserCandidate(0, 0, 1)
+
+        t.undo()
+        expect(t.grid[0][0].userCandidates).toBe(0)
+
+        t.redo()
+        expect(t.grid[0][0].userCandidates).toBe(0b10)
+    })
+
+    test('a note sends a user event, with the masks as values', () => {
+        const t = game()
+        const listener = vi.fn()
+        t.onChange(listener)
+
+        t.toggleUserCandidate(0, 0, 0)
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener.mock.calls[0][0].changes).toEqual([
+            {row: 0, col: 0, kind: 'candidate', prevValue: 0, nextValue: 1}
+        ])
+    })
+
+    test('the notes go through a snapshot, JSON included', () => {
+        const source = game().toggleUserCandidate(0, 0, 0).toggleUserCandidate(0, 0, 1).toggleUserCandidate(4, 4, 1)
+        const restored = new Takuzu().fromSnapshot(JSON.parse(JSON.stringify(source.toSnapshot())))
+
+        expect(masks(restored)).toEqual(masks(source))
+        expect(restored.getUserCandidates(0, 0)).toEqual([0, 1])
     })
 })

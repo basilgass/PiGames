@@ -28,7 +28,7 @@ const asConfig = (config: object) => config as Partial<FutoshikiConfig>
 afterEach(() => vi.restoreAllMocks())
 
 describe('generate options - values of the wrong type', () => {
-    test.each(['subsets', 'guesses', 'trackDeductions'])('%s must be a boolean', (key) => {
+    test.each(['subsets', 'trackDeductions'])('%s must be a boolean', (key) => {
         for (const value of ['true', 'false', 1, 0, null, {}]) {
             expect(() => generate(4, asConfig({[key]: value})), `${key}: ${String(value)}`)
                 .toThrow(new RegExp(`${key} must be a boolean`))
@@ -36,16 +36,16 @@ describe('generate options - values of the wrong type', () => {
     })
 
     test.each([true, false])('%s is accepted for the booleans', (value) => {
-        expect(() => generate(3, {subsets: value, guesses: value, trackDeductions: value})).not.toThrow()
+        expect(() => generate(3, {subsets: value, trackDeductions: value})).not.toThrow()
     })
 })
 
 describe('generate options - maxGuesses', () => {
-    test.each([-1, -0.5, NaN, -Infinity, '2', null, true])('refuses a maxGuesses of %s', (value) => {
+    test.each([-1, -0.5, NaN, -Infinity, 21, 50, Infinity, '2', null, true])('refuses a maxGuesses of %s', (value) => {
         expect(() => generate(4, asConfig({maxGuesses: value}))).toThrow(/maxGuesses/)
     })
 
-    test.each([0, 1, 2, 50, Infinity])('accepts a maxGuesses of %s', (maxGuesses) => {
+    test.each([0, 1, 2, 20])('accepts a maxGuesses of %s', (maxGuesses) => {
         expect(() => generate(3, {maxGuesses})).not.toThrow()
     })
 
@@ -55,29 +55,29 @@ describe('generate options - maxGuesses', () => {
             const puzzle = generate(6, {maxGuesses: 0}).toPuzzle()
             vi.restoreAllMocks()
 
-            expect(solveFutoshiki(puzzle, {guesses: false}).unique, `seed ${seed}`).toBe(true)
+            expect(solveFutoshiki(puzzle, {maxGuesses: 0}).unique, `seed ${seed}`).toBe(true)
         }
     })
 })
 
 describe('generate options - false and 0 are values, not missing options', () => {
-    test('guesses: false gives a puzzle that the logic alone solves', () => {
+    test('maxGuesses: 0 gives a puzzle that the logic alone solves', () => {
         for (const seed of [1, 2, 3, 4, 5]) {
             seeded(seed)
-            const puzzle = generate(6, {guesses: false}).toPuzzle()
+            const puzzle = generate(6, {maxGuesses: 0}).toPuzzle()
             vi.restoreAllMocks()
 
-            expect(solveFutoshiki(puzzle, {guesses: false}).unique, `seed ${seed}`).toBe(true)
+            expect(solveFutoshiki(puzzle, {maxGuesses: 0}).unique, `seed ${seed}`).toBe(true)
         }
     })
 
     test('subsets: false gives a puzzle that the basic logic alone solves', () => {
         for (const seed of [1, 2, 3, 4, 5]) {
             seeded(seed)
-            const puzzle = generate(6, {guesses: false, subsets: false}).toPuzzle()
+            const puzzle = generate(6, {maxGuesses: 0, subsets: false}).toPuzzle()
             vi.restoreAllMocks()
 
-            expect(solveFutoshiki(puzzle, {guesses: false, subsets: false}).unique, `seed ${seed}`).toBe(true)
+            expect(solveFutoshiki(puzzle, {maxGuesses: 0, subsets: false}).unique, `seed ${seed}`).toBe(true)
         }
     })
 
@@ -101,7 +101,6 @@ describe('generate options - missing options take their default', () => {
         const given = generate(5, asConfig({
             maxGuesses: 2,
             subsets: undefined,
-            guesses: undefined,
             minDifficulty: undefined,
             maxAttempts: undefined,
             trackDeductions: undefined,
@@ -159,7 +158,6 @@ describe('generate options - the config of the caller', () => {
 describe('generate options - the game is not changed when an option is rejected', () => {
     const invalid: [string, object][] = [
         ['a subsets that is not a boolean', {subsets: 'yes'}],
-        ['a guesses that is not a boolean', {guesses: 1}],
         ['a trackDeductions that is not a boolean', {trackDeductions: 'no'}],
         ['a negative maxGuesses', {maxGuesses: -1}],
         ['a minDifficulty above 6', {minDifficulty: 7}],

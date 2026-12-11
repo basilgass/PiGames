@@ -91,12 +91,6 @@ export interface FutoshikiConfig {
 	 */
 	subsets: boolean,
 	/**
-	 * Allow the solver to make a guess when the logic alone is not enough.
-	 *
-	 * @default true
-	 */
-	guesses: boolean,
-	/**
 	 * The maximum number of guesses of one search.
 	 * When it is reached, the solver stops without a verdict (`unresolved`) and never claims uniqueness.
 	 * 0 means no guess at all, like `guesses: false`.
@@ -153,17 +147,12 @@ export interface FutoshikiConfig {
 /** The way the logic of the solver finds a value. */
 export type FutoshikiDeductionTechnique = 'single' | 'inequality' | 'hidden single' | 'subset'
 
-/** What a hint is about: a value of the player that is wrong, or the technique that finds the next value. */
-export type HintKind<T> = 'wrong' | T
 
-/** A hint: the cell to look at, its right value, and why. */
-export interface HintType<T> {
-	/** The row of the cell, starting at 0. */
-	row: number,
-	/** The column of the cell, starting at 0. */
-	col: number,
-	/** The value of the solution for this cell. */
-	value: number,
-	/** `wrong` for a wrong value of the player, otherwise the technique of the logic that finds the value. */
-	kind: HintKind<T>
+export interface FutoshikiSpec {
+	config: FutoshikiConfig,
+	contradiction: { value: boolean, right: boolean, bottom: boolean, left: boolean, top: boolean },
+	cell: FutoshikiCell,
+	puzzle: FutoshikiPuzzle,
+	snapshot: FutoshikiSnapshot,
+	technique: FutoshikiDeductionTechnique
 }

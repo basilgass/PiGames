@@ -12,7 +12,7 @@ export interface RowCol {
 export interface RowColValue {
 	row: number,
 	col: number,
-	value: number
+	value: number | null
 }
 
 /** A side of a cell. */
@@ -23,6 +23,7 @@ export interface CellTypeBase<ContradictionType extends ContradictionBase> {
 	col: number,
 	given: number | null,
 	userValue: number | null,
+	userCandidates: number,
 	contradiction: ContradictionType
 }
 
@@ -81,6 +82,7 @@ export interface GameSnapshotBase {
 	puzzle: GamePuzzleBase,
 	/** The values entered by the player (null when empty). */
 	userValues: (number | null)[][],
+	userCandidates: number[][],
 }
 
 export type ContradictionBase = Record<string, boolean>

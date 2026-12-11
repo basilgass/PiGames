@@ -11,7 +11,7 @@ export interface TakuzuCell {
 	 * The notes of the player: a bit mask where the bit `v` is set when the value `v` is noted.
 	 * Use `getUserCandidates` to read it as a list of values.
 	 */
-	userCandidates: number | null,
+	userCandidates: number,
 	/** The contradictions found by the validation of the user values (`validateUserValues`). */
 	contradiction: {
 		/** The same value is in the same row or in the same column. */
@@ -21,19 +21,6 @@ export interface TakuzuCell {
 
 export interface TakuzuConfig {
 	bigHoles: boolean,
-	/**
-	 * Allow the solver to make a guess when the logic alone is not enough.
-	 *
-	 * @default true
-	 */
-	guesses: boolean,
-	/**
-	 * The maximum number of guesses of one search.
-	 * When it is reached, the solver stops without a verdict (`unresolved`) and never claims uniqueness.
-	 * 0 means no guess at all, like `guesses: false`.
-	 *
-	 * @default Infinity
-	 */
 	maxGuesses: number,
 	/**
 	 * Used by the generator: the lowest level wanted, from 0 to 6 (see `rateDifficulty`). The generator makes
@@ -81,4 +68,15 @@ export interface TakuzuSnapshot {
 	puzzle: TakuzuPuzzle,
 	/** The values entered by the player (null when empty). */
 	userValues: (number | null)[][],
+	userCandidates: number[][]
+}
+
+
+export interface TakuzuSpec {
+	config: TakuzuConfig,
+	contradiction: {value: boolean},
+	cell: TakuzuCell,
+	puzzle: TakuzuPuzzle,
+	snapshot: TakuzuSnapshot,
+	technique: TakuzuDeductionTechnique
 }

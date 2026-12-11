@@ -233,7 +233,7 @@ describe('Futoshiki.parse - invalid input', () => {
     })
 
     test('rejects a character that is not a digit in a cell', () => {
-        expect(() => new Futoshiki().parse(grid3('x<2 _'))).toThrow(/must be a value between 1 and 3/)
+        expect(() => new Futoshiki().parse(grid3('x<2 _'))).toThrow(/given must be an integer between 1 and 3/)
     })
 
     // A space in a cell is an empty cell, like "_".

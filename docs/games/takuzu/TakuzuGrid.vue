@@ -6,6 +6,7 @@ import {Takuzu} from "../../../src/takuzu/Takuzu"
 import TakuzuCell from "./TakuzuCell.vue"
 import {createGrid, filter2D} from "../../../src/grid"
 import type {PuzzleEvent} from "../../../src"
+import {bits} from "../../../src/bits"
 
 
 const size = ref(8)
@@ -114,12 +115,13 @@ function onValueClick(event: { row: number, col: number }) {
 	if (takuzu.grid[row][col].given !== null) return
 
 	if (candidatesMode.value) {
-		if (cells.value[row][col].userCandidates === null) {
-			takuzu.setUserCandidate(row, col, 0)
-		} else if (cells.value[row][col].userCandidates === 0) {
-			takuzu.setUserCandidate(row, col, 1)
-		} else {
-			takuzu.setUserCandidate(row, col, null)
+		const candidates = bits.values(cells.value[row][col].userCandidates)
+		if (candidates.length === 0) {
+			takuzu.setUserCandidates(row, col, [0])
+		} else if(candidates[0]===0){
+			takuzu.setUserCandidates(row, col, [1])
+		}else{
+			takuzu.clearUserCandidates(row,col)
 		}
 	} else {
 		if (cells.value[row][col].userValue === null) {

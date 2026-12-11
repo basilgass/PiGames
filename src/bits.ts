@@ -247,11 +247,19 @@ function difference(a: number, b: number): number {
  * validMask(0b1, 3)    = false   (the bit 0 is set)
  * validMask(0b10000, 3) = false  (the value 4 is above the size)
  */
-function validMask(mask: number, size: number): boolean {
+function validMask(mask: number, isValid: (value: number)=>boolean): boolean {
     // Mask is null or positive (mask >= 0)
     // Mask is less than full(size)
     // Mask is even, because the 0 bit is not used.
-    return (mask >= 0) && (mask <= full(size)) && (mask % 2 === 0)
+    return Number.isInteger(mask) && mask >= 0 && mask <= 0x7fffffff
+        && values(mask).every(value=> isValid(value))
+}
+
+function fromValues(values: number[]): number {
+    let mask = 0
+    values.forEach(v=>mask = add(mask, v))
+
+    return mask
 }
 
 /** Every function of the file, grouped as in the file. */
@@ -272,5 +280,6 @@ export const bits = {
     union,
     intersection,
     difference,
-    validMask
+    validMask,
+    fromValues
 }

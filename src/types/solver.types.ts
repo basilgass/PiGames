@@ -68,3 +68,19 @@ interface GridValidation {
 	/** The ambiguous cells (`ambiguous`), or the cell of the contradiction with a mask of 0 (`contradiction`). */
 	cause: RowColValue[]
 }
+
+
+/** What a hint is about: a value of the player that is wrong, or the technique that finds the next value. */
+export type HintKind<T> = 'wrong' | T
+
+/** A hint: the cell to look at, its right value, and why. */
+export interface HintType<T> {
+	/** The row of the cell, starting at 0. */
+	row: number,
+	/** The column of the cell, starting at 0. */
+	col: number,
+	/** The value of the solution for this cell. */
+	value: number,
+	/** `wrong` for a wrong value of the player, otherwise the technique of the logic that finds the value. */
+	kind: HintKind<T>
+}

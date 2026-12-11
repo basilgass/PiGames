@@ -98,6 +98,10 @@ describe('Takuzu.generate - the puzzle', () => {
         expect(givens).toBeLessThan(size * size)
     }, SLOW)
 
+    // The generator keeps a given when the proof of uniqueness needs more guesses than the game allows
+    // (see the limit in GameFacade): the puzzle is minimal for that limit, not for a solver without any limit.
+    const GAME_MAX_GUESSES = 20
+
     test.each([4, 6])('size %i: no given can be removed (every given is needed)', (size) => {
         const puzzle = new Takuzu().generate(size).toPuzzle()
 
@@ -107,7 +111,10 @@ describe('Takuzu.generate - the puzzle', () => {
             const without = puzzle.givens.map(r => [...r])
             without[row][col] = null
 
-            expect(solveTakuzu({size, givens: without}).unique, `given (${row},${col})`).toBe(false)
+            expect(
+                solveTakuzu({size, givens: without}, {maxGuesses: GAME_MAX_GUESSES}).unique,
+                `given (${row},${col})`
+            ).toBe(false)
         }))
     }, SLOW)
 
@@ -126,9 +133,9 @@ describe('Takuzu.generate - the puzzle', () => {
 })
 
 describe('Takuzu.generate - the options', () => {
-    // The solver of the generator works with the options: with `guesses: false`, the logic alone must be enough.
-    test('guesses: false gives a puzzle that the logic alone solves', () => {
-        const puzzle = new Takuzu().generate(6, {guesses: false}).toPuzzle()
+    // The solver of the generator works with the options: with `maxGuesses: 0`, the logic alone must be enough.
+    test('maxGuesses: 0 gives a puzzle that the logic alone solves', () => {
+        const puzzle = new Takuzu().generate(6, {maxGuesses: 0}).toPuzzle()
 
         const result = solveTakuzu(puzzle)
 
@@ -136,8 +143,8 @@ describe('Takuzu.generate - the options', () => {
         expect(result.guesses).toBe(0)
     }, SLOW)
 
-    test('guesses: false still gives a puzzle with one solution (brute force)', () => {
-        const puzzle = new Takuzu().generate(6, {guesses: false}).toPuzzle()
+    test('maxGuesses: 0 still gives a puzzle with one solution (brute force)', () => {
+        const puzzle = new Takuzu().generate(6, {maxGuesses: 0}).toPuzzle()
 
         expect(bruteForceTakuzu(puzzle.givens)).toHaveLength(1)
     }, SLOW)

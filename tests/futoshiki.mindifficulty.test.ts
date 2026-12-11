@@ -49,7 +49,7 @@ describe('minDifficulty - reaching the level', () => {
         for (const seed of SEEDS) {
             seeded(seed)
 
-            const game = generate(7, {guesses: false, subsets: true, minDifficulty: 1})
+            const game = generate(7, {maxGuesses: 0, subsets: true, minDifficulty: 1})
 
             expect(rating(game), `seed ${seed}`).toBeGreaterThanOrEqual(1)
             expect(rating(game), `seed ${seed}`).toBeLessThanOrEqual(1)

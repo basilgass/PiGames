@@ -185,9 +185,9 @@ describe('clueWeight - the puzzle keeps its guarantees', () => {
     })
 
     test('with no guess allowed, the puzzle is still solved by the logic alone', () => {
-        const puzzle = generate(6, 4, {guesses: false, clueWeight: {values: 1, signs: 3}})
+        const puzzle = generate(6, 4, {maxGuesses: 0, clueWeight: {values: 1, signs: 3}})
 
-        expect(solveFutoshiki(puzzle, {guesses: false}).unique).toBe(true)
+        expect(solveFutoshiki(puzzle, {maxGuesses: 0}).unique).toBe(true)
     })
 
     test('no sign leaves the grid, and the values are null or from 1 to the size', () => {

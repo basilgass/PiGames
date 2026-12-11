@@ -2,6 +2,7 @@
 
 import type {TakuzuCell} from "../../../src/takuzu/Takuzu.types"
 import {computed} from "vue"
+import {bits} from "../../../src/bits"
 
 const props = defineProps<{
 	size: number,
@@ -16,7 +17,7 @@ const cellValue = computed(() => {
 
 	if (props.cell.userValue !== null) return props.cell.userValue
 
-	if (props.cell.userCandidates !== null) return props.cell.userCandidates
+	if (props.cell.userCandidates > 0) return bits.lowest(props.cell.userCandidates)
 
 	return ""
 })
@@ -25,7 +26,7 @@ const isGiven = computed(() => props.cell.given !== null)
 const isCandidate = computed(() => {
 	return !isGiven.value &&
 			props.cell.userValue === null &&
-			props.cell.userCandidates !== null
+			props.cell.userCandidates > 0
 })
 
 const emit = defineEmits<{

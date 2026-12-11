@@ -1,8 +1,9 @@
 import type {PuzzleEvent, PuzzleListener, RecordItem} from "./types/history.types"
 import {validateCoordinates, validateInteger, validateSize} from "./validate"
-import {createGrid, forEach2D, isGridSquare, map2D, some2D} from "./grid"
-import type {SolverResult} from "./types/solver.types"
+import {createGrid, every2D, forEach2D, isGridSquare, map2D, some2D} from "./grid"
+import type {HintType, SolverResult} from "./types/solver.types"
 import type {GamePuzzleBase, GameSnapshotBase, GameSpec, SolverConfig} from "./types/game.types"
+import {bits} from "./bits"
 
 export abstract class GameFacade<Spec extends GameSpec> {
 	protected _size = 0
@@ -193,14 +194,14 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return validateSize(size, this._minSize, this._maxSize)
 	}
 
-	protected abstract _validatePuzzleValue(value: number): boolean
+	protected abstract _validatePuzzleValue(value: number, size: number): boolean
 
 	protected _validateExtraPuzzle(puzzle: Spec['puzzle']): void {
 		// nothing by default
 	}
 
-	#isValidValue(value: number | null): boolean {
-		return value === null || (Number.isInteger(value) && this._validatePuzzleValue(value))
+	#isValidValue(value: number | null, size: number): boolean {
+		return value === null || (Number.isInteger(value) && this._validatePuzzleValue(value, size))
 	}
 
 	#validatePuzzle(puzzle: Spec['puzzle']): Spec['puzzle'] {
@@ -209,7 +210,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		if (!isGridSquare(puzzle.givens, size)) throw new Error('Puzzle values must be a square grid')
 
 		forEach2D(puzzle.givens, (value, row, col) => {
-			if (!this.#isValidValue(value)) throw new Error(`(${row};${col}): value is not compatible`)
+			if (!this.#isValidValue(value, puzzle.size)) throw new Error(`(${row};${col}): value is not compatible`)
 		})
 
 		this._validateExtraPuzzle(puzzle)
@@ -225,7 +226,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		}
 	}
 
-	protected abstract _validateExtraConfig(config: Partial<Spec['config']>): Partial<Spec['config']>
+	protected _validateExtraConfig(config: Partial<Spec['config']>): Partial<Spec['config']> {
+		return config
+	}
 
 	#validatedConfig(config?: Partial<Spec['config']>): Spec['config'] {
 		const cfg = {
@@ -271,9 +274,13 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		}
 	}
 
-	protected abstract _extraPuzzle(): Omit<Spec['puzzle'], keyof GamePuzzleBase>
+	protected _extraPuzzle(): Omit<Spec['puzzle'], keyof GamePuzzleBase> {
+		return {} as Omit<Spec['puzzle'], keyof GamePuzzleBase>
+	}
 
-	protected abstract _extraSnapshot(): Omit<Spec['snapshot'], keyof GameSnapshotBase>
+	protected _extraSnapshot(): Omit<Spec['snapshot'], keyof GameSnapshotBase> {
+		return {} as Omit<Spec['snapshot'], keyof GameSnapshotBase>
+	}
 
 	protected _validateExtraSnapshot(snapshot: Spec['snapshot']): void {
 	}
@@ -326,8 +333,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 
 		this.#validatePuzzle(snapshot.puzzle)
 
-		const size = snapshot.puzzle.size
-		if (!isGridSquare(snapshot.userValues, size)) throw new Error(`User value is not a grid square of ${size}`)
+		if (!isGridSquare(snapshot.userValues, snapshot.puzzle.size)) {
+			throw new Error(`User value is not a grid square of ${snapshot.puzzle.size}`)
+		}
 
 		if (some2D(snapshot.userValues, (value, row, col) => {
 			return snapshot.puzzle.givens[row][col] !== null &&
@@ -337,25 +345,48 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		}
 
 		if (some2D(snapshot.userValues, (value) => {
-			return !this.#isValidValue(value)
+			return !this.#isValidValue(value, snapshot.puzzle.size)
 		})) {
 			throw new Error(`UserValues are not compatible`)
 		}
 
+		// Each user values must be in range 1 - size and as no given value.
+		if (!isGridSquare(snapshot.userCandidates, snapshot.puzzle.size)) throw new Error(`User candidates value is not a grid square of ${snapshot.puzzle.size}`)
+
+		forEach2D(snapshot.userCandidates, (candidates, row, col) => {
+			if (candidates === 0) return
+
+			if (snapshot.puzzle.givens[row][col] !== null &&
+				snapshot.userCandidates[row][col] !== 0) {
+				throw new Error(`UserCandidates cannot be over a given value.`)
+			}
+
+
+			if (this.#isValidMask(snapshot.userCandidates[row][col], snapshot.puzzle.size)) return
+
+			throw new Error(`User candidates value (${row}, ${col}) is incorrect`)
+		})
+
+		this._validateExtraSnapshot(snapshot)
 		return snapshot
 	}
 
 	abstract validateUserValues(): Spec['cell'][]
 
+	protected _validateValue(value: number | null): number | null {
+		if (!this.#isValidValue(value, this._size)) throw new RangeError(`Invalid value: ${value}`)
+		return value
+	}
+
 	fromSnapshot(snapshot: Spec['snapshot']): this {
 		this.#validateSnapshot(snapshot)
-		this._validateExtraSnapshot(snapshot)
 
 		this.#loadPuzzle(snapshot.puzzle)
 		this._loadExtraSnapshot(snapshot)
 
 		forEach2D(snapshot.userValues, (value, row, col) => {
 			this._cells[row][col].userValue = value
+			this._cells[row][col].userCandidates = snapshot.userCandidates[row][col]
 		})
 
 		this.validateUserValues()
@@ -369,6 +400,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			id,
 			puzzle: this.toPuzzle(),
 			userValues: createGrid(this._size, (row, col) => this._cells[row][col].userValue),
+			userCandidates: createGrid(this._size, (row, col) => this._cells[row][col].userCandidates),
 			...this._extraSnapshot()
 		}
 	}
@@ -428,11 +460,12 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return this
 	}
 
-	#applyRecord(item: RecordItem, value: number | null){
+	#applyRecord(item: RecordItem, value: number | null) {
 		const cell = this._cells[item.row][item.col]
-		if(item.kind === 'value') cell.userValue = value
-		else (cell as {userCandidates?: number|null}).userCandidates = value
+		if (item.kind === 'value') cell.userValue = value
+		else (cell as { userCandidates?: number | null }).userCandidates = value
 	}
+
 	/**
 	 * Tells if there is a move to cancel.
 	 *
@@ -464,9 +497,6 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return () => this.#listeners.delete(listener)
 	}
 
-	// TODO
-	abstract setUserValue(row: number, col: number, value: number | null): this
-
 	protected _changed(item: RecordItem[]) {
 		const cleanedRecords = item.filter(r => r.prevValue !== r.nextValue)
 		if (cleanedRecords.length === 0) return
@@ -491,5 +521,275 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			this.#historyStack = this.#historyStack.slice(0, this.#historyMaxSize)
 		}
 	}
+
+	checkUserValues(): Spec['cell'][] | null {
+		if (this._isSolvable === null) this.hasUniqueSolution()
+
+		if (!this._isSolvable) return null
+
+		const arr: Spec['cell'][] = []
+		forEach2D(this._cells,
+			(cell, row, col) => {
+				const userValue = this.getCellValue(cell)
+				if (userValue !== null && userValue !== this._solution[row][col]) arr.push(cell)
+			})
+
+		return arr
+	}
+
+	isSolved(): boolean {
+		// The solution must already be computed.
+		if (this._isSolvable === null) this.hasUniqueSolution()
+
+		if (!this._isSolvable) return false
+
+		return every2D(this._cells, (value, row, col) => this.getCellValue(value) === this._solution[row][col])
+	}
+
+	hint(): HintType<Spec['technique']> | null {
+		if (this._isSolvable === null) this.hasUniqueSolution()
+		if (!this._isSolvable) return null
+
+		// A wrong value comes first
+		const wrong = this.checkUserValues()
+		if (wrong !== null && wrong.length > 0) {
+			const {row, col} = wrong[0]
+			return {row, col, kind: 'wrong', value: this._solution[row][col]}
+		}
+
+		// Then the next deduction of the logic, on the grid with the player's values
+		const {deductions} = this._solveGame(this.toPuzzle(true), {trackDeductions: true})
+
+		for (const {row, col, value, technique} of deductions) {
+			if (this.getCellValue(this._cells[row][col]) === null) {
+				return {row, col, kind: technique, value}
+			}
+		}
+
+		return null
+	}
+
+	setGiven(row: number, col: number, value: number | null): this {
+		validateCoordinates(this._size, row, col)
+
+		// accept 0 to remove the value
+		this._validateValue(value)
+
+		this._cells[row][col].given = value
+
+		// Reset the solution grid
+		this._isSolvable = null
+		this._solution = []
+		this._rating = 0
+
+		return this
+	}
+
+	/**
+	 * Hides the displayed value of a cell. The solution is forgotten; the history is not changed and no event
+	 * is emitted.
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @returns this game
+	 * @throws if the coordinates are not valid
+	 */
+	clearGiven(row: number, col: number): this {
+		return this.setGiven(row, col, null)
+	}
+
+	setUserValue(row: number, col: number, value: number | null): this {
+		validateCoordinates(this._size, row, col)
+
+		this._validateValue(value)
+
+		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
+
+		const prevValue = this._cells[row][col].userValue
+
+		this._cells[row][col].userValue = value
+		this._changed([{
+			row, col,
+			prevValue,
+			nextValue: value,
+			kind: 'value'
+		}])
+
+		return this
+	}
+
+	protected _toShare(): string {
+		const output: string[] = []
+		for (let row = 0; row < this._size; row++) {
+			const line: string[] = []
+			for (let col = 0; col < this._size; col++) {
+				const cell = this._cells[row][col]
+				line.push(cell.given === null ? '_' : String(cell.given))
+			}
+
+			output.push(line.join(''))
+		}
+
+		return output.join('\n')
+	}
+
+	share(): string {
+		return this._toShare()
+	}
+
+	/**
+	 * Clears the value entered by the player (same as `setUserValue` with `null`).
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @returns this game
+	 * @throws if the coordinates are not valid, or if the cell is a given of the puzzle
+	 */
+	clearUserValue(row: number, col: number): this {
+		this.setUserValue(row, col, null)
+
+		return this
+	}
+
+	/**
+	 * Tells if the value of a cell is displayed.
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @returns true if the cell has a displayed value
+	 * @throws if the coordinates are not valid
+	 */
+	isGiven(row: number, col: number): boolean {
+		validateCoordinates(this._size, row, col)
+		return this._cells[row][col].given !== null
+	}
+
+
+	/**
+	 * Gets the cells of a row, from left to right.
+	 *
+	 * @param row - the row
+	 * @returns a copy of the row (the cells are the ones of the game)
+	 * @throws if the row is not valid
+	 */
+	getRow(row: number): Spec['cell'][] {
+		validateInteger(row, 0, this._size - 1, 'row')
+		return [...this._cells[row]]
+	}
+
+	/**
+	 * Gets the cells of a column, from top to bottom.
+	 *
+	 * @param col - the column
+	 * @returns the cells of the column (they are the ones of the game)
+	 * @throws if the column is not valid
+	 */
+	getColumn(col: number): Spec['cell'][] {
+		validateInteger(col, 0, this._size - 1, 'col')
+		return this._cells.map(line => line[col])
+	}
+
+	/**
+	 * Adds a value to the notes of a cell, or removes it when it is already noted.
+	 * The move is kept in the history and the listeners are told.
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @param value - the value to note, from 1 to the size of the grid
+	 * @returns this game
+	 * @throws if the coordinates or the value are not valid, or if the cell is a given of the puzzle
+	 */
+	toggleUserCandidate(row: number, col: number, value: number) {
+		validateCoordinates(this._size, row, col)
+		this._validateValue(value)
+
+		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
+
+		const prevValue = this._cells[row][col].userCandidates
+		const nextValue = bits.has(prevValue, value)
+			? bits.remove(prevValue, value)
+			: bits.add(prevValue, value)
+
+		this._cells[row][col].userCandidates = nextValue
+		this._changed([{row, col, prevValue, nextValue, kind: 'candidate'}])
+
+
+		return this
+	}
+
+	setUserCandidates(row: number, col: number, values: number[]): this {
+		validateCoordinates(this._size, row, col)
+		values.forEach(value => this._validateValue(value))
+
+		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
+
+		const prevValue = this._cells[row][col].userCandidates
+		const nextValue = bits.fromValues(values)
+
+		this._cells[row][col].userCandidates = nextValue
+		this._changed([{row, col, prevValue, nextValue, kind: 'candidate'}])
+
+		return this
+	}
+
+	#isValidMask(mask: number, size: number): boolean {
+		return bits.validMask(mask, (value) => this._validatePuzzleValue(value, size))
+	}
+
+	/**
+	 * Removes the notes of every cell. It is one move of the history, and one event; nothing happens when there
+	 * is no note.
+	 *
+	 * @returns this game
+	 */
+	clearAllUserCandidates(): this {
+		const historyStep: RecordItem[] = []
+		forEach2D(this._cells, (cell, row, col) => {
+			if (cell.userCandidates !== 0) {
+				historyStep.push({
+					row, col,
+					prevValue: cell.userCandidates,
+					nextValue: 0,
+					kind: 'candidate'
+				})
+			}
+
+			cell.userCandidates = 0
+		})
+
+		this._changed(historyStep)
+		return this
+	}
+
+	/**
+	 * Removes the notes of one cell. The value of the player is not touched. It is one move of the history, and
+	 * one event; nothing happens when the cell has no note (a cell of the puzzle never has any).
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @returns this game
+	 * @throws RangeError if the coordinates are not valid
+	 */
+	clearUserCandidates(row: number, col: number): this {
+		validateCoordinates(this._size, row, col)
+		if (this._cells[row][col].userCandidates === 0) return this
+
+		return this.setUserCandidates(row, col, [])
+	}
+
+	/**
+	 * Gets the notes of a cell.
+	 *
+	 * @param row - the row of the cell
+	 * @param col - the column of the cell
+	 * @returns the noted values, in increasing order
+	 * @throws if the coordinates are not valid
+	 */
+	getUserCandidates(row: number, col: number): number[] {
+		validateCoordinates(this._size, row, col)
+
+		return bits.values(this._cells[row][col].userCandidates)
+	}
+
 
 }

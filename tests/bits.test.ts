@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {bits} from "../src/bits"
 
 const {
@@ -419,40 +419,90 @@ describe('complement', () => {
 describe('validMask', () => {
     const { validMask } = bits
 
+    /** The values of a game: from `min` to `max` (1 to the size for Futoshiki, 0 to 1 for Takuzu). */
+    const between = (min: number, max: number) => (value: number) => value >= min && value <= max
+
     test.each([3, 4, 9])('size %i: every set of values from 1 to the size is a valid mask', (size) => {
         // 2 ** size sets of values: each one is built with arithmetic, from its index.
         for (let index = 0; index < 2 ** size; index++) {
             const list = Array.from({length: size}, (_, i) => i + 1).filter((_, i) => Math.floor(index / 2 ** i) % 2 === 1)
 
-            expect(validMask(maskOf(...list), size), `values ${list.join(',')}`).toBe(true)
+            expect(validMask(maskOf(...list), between(1, size)), `values ${list.join(',')}`).toBe(true)
         }
     })
 
     test('the empty set (0) and the full set are valid', () => {
-        expect(validMask(0, 3)).toBe(true)
-        expect(validMask(full(3), 3)).toBe(true)
-        expect(validMask(full(9), 9)).toBe(true)
+        expect(validMask(0, between(1, 3))).toBe(true)
+        expect(validMask(full(3), between(1, 3))).toBe(true)
+        expect(validMask(full(9), between(1, 9))).toBe(true)
     })
 
-    test.each([3, 4, 9])('size %i: a mask holding the bit 0 is not valid, whatever the other bits', (size) => {
-        expect(validMask(1, size)).toBe(false)
-        expect(validMask(full(size) + 1, size)).toBe(false)
-        expect(validMask(maskOf(0, 2), size)).toBe(false)
+    test('the empty set is valid whatever the values of the game: the function is never asked', () => {
+        const isValid = vi.fn(() => false)
+
+        expect(validMask(0, isValid)).toBe(true)
+        expect(isValid).not.toHaveBeenCalled()
+    })
+
+    test.each([3, 4, 9])('size %i: with the values 1 to the size, a mask holding the bit 0 is not valid', (size) => {
+        expect(validMask(1, between(1, size))).toBe(false)
+        expect(validMask(full(size) + 1, between(1, size))).toBe(false)
+        expect(validMask(maskOf(0, 2), between(1, size))).toBe(false)
+    })
+
+    test('with the values 0 and 1 (Takuzu), the bit 0 is a value', () => {
+        expect(validMask(0b01, between(0, 1))).toBe(true)
+        expect(validMask(0b10, between(0, 1))).toBe(true)
+        expect(validMask(0b11, between(0, 1))).toBe(true)
+        expect(validMask(0b100, between(0, 1))).toBe(false)
+    })
+
+    test('with the single value 1 (Hanji), only the bit 1 is valid', () => {
+        expect(validMask(0b10, between(1, 1))).toBe(true)
+        expect(validMask(0b01, between(1, 1))).toBe(false)
+        expect(validMask(0b110, between(1, 1))).toBe(false)
     })
 
     test.each([3, 4, 9])('size %i: a mask holding a value above the size is not valid', (size) => {
-        expect(validMask(maskOf(size + 1), size)).toBe(false)
-        expect(validMask(full(size) + 2 ** (size + 1), size)).toBe(false)
+        expect(validMask(maskOf(size + 1), between(1, size))).toBe(false)
+        expect(validMask(full(size) + 2 ** (size + 1), between(1, size))).toBe(false)
     })
 
     test('a negative number, a decimal number, NaN and Infinity are not masks', () => {
         for (const value of [-2, -1, 2.5, 4.5, NaN, Infinity, -Infinity]) {
-            expect(validMask(value, 4), `${value}`).toBe(false)
+            expect(validMask(value, () => true), `${value}`).toBe(false)
         }
     })
 
-    test('the same mask can be valid for a size and not for a smaller one', () => {
-        expect(validMask(maskOf(1, 4), 4)).toBe(true)
-        expect(validMask(maskOf(1, 4), 3)).toBe(false)
+    test('a mask that does not fit in 31 bits is not valid, even when every value is accepted', () => {
+        expect(validMask(2 ** 31 - 1, () => true)).toBe(true)
+        expect(validMask(2 ** 31, () => true)).toBe(false)
+        expect(validMask(2 ** 40, () => true)).toBe(false)
+    })
+
+    test('the same mask can be valid for a game and not for another', () => {
+        expect(validMask(maskOf(1, 4), between(1, 4))).toBe(true)
+        expect(validMask(maskOf(1, 4), between(1, 3))).toBe(false)
+    })
+})
+
+describe('fromValues', () => {
+    const { fromValues } = bits
+
+    test('builds the mask of a list of values', () => {
+        expect(fromValues([])).toBe(0)
+        expect(fromValues([1])).toBe(0b10)
+        expect(fromValues([1, 3])).toBe(0b1010)
+        expect(fromValues([0, 1])).toBe(0b11)
+    })
+
+    test('the order and the repeated values do not matter', () => {
+        expect(fromValues([3, 1, 3, 1])).toBe(fromValues([1, 3]))
+    })
+
+    test('is the inverse of values', () => {
+        for (const list of [[], [1], [2, 5, 9], [0, 1], [1, 2, 3, 4, 5, 6, 7, 8, 9]]) {
+            expect(bits.values(fromValues(list))).toEqual(list)
+        }
     })
 })

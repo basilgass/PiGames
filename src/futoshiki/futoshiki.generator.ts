@@ -36,9 +36,9 @@ type GeneratorClue = GeneratorValueClue | GeneratorSignClue
  * (3 to 5) the levels get mixed up, and `hard` often gives an easy puzzle. `maxGuesses` is a ceiling, not a minimum.
  */
 export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
-	easy: {guesses: false, subsets: false, clueWeight: {values: 1, signs: 3}},
-	medium: {guesses: false, subsets: true, clueWeight: {values: 1, signs: 1}},
-	hard: {guesses: false, subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
+	easy: {subsets: false, clueWeight: {values: 1, signs: 3}},
+	medium: {subsets: true, clueWeight: {values: 1, signs: 1}},
+	hard: {subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
 	expert: {maxGuesses: 2, minDifficulty: 2, clueWeight: {values: 3, signs: 1}}
 }
 

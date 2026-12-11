@@ -17,10 +17,10 @@ type GeneratorClue = GeneratorValueClue
 const MAX_ATEMPTS = 300
 const MAX_UNLOCK = 2000
 export const TAKUZU_PRESETS: Record<Difficulty, Partial<TakuzuConfig>> = {
-	easy: {guesses: false},
-	medium: {guesses: false, bigHoles: true},
-	hard: {guesses: true, bigHoles: true, maxGuesses: 2},
-	expert: {guesses: true, maxGuesses: 4, minDifficulty: 2}
+	easy: {},
+	medium: {bigHoles: true},
+	hard: {bigHoles: true, maxGuesses: 2},
+	expert: {maxGuesses: 4, minDifficulty: 2}
 }
 
 export function generatorTakuzuPuzzle(takuzu: Takuzu, config?: Partial<TakuzuConfig>): TakuzuPuzzle {

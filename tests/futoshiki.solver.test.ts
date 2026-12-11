@@ -192,7 +192,7 @@ describe('solveFutoshiki - no solution', () => {
 
         // The contradiction is reported with one cell of the grid, and an empty mask.
         expect(result.ambiguousCells).toHaveLength(1)
-        const {row, col, mask} = result.ambiguousCells[0]
+        const {row, col, value: mask} = result.ambiguousCells[0]
         expect(row).toBeGreaterThanOrEqual(0)
         expect(row).toBeLessThan(p.size)
         expect(col).toBeGreaterThanOrEqual(0)
@@ -288,7 +288,7 @@ describe('solveFutoshiki - compared with a brute force solver', () => {
 
         if (expected.length === 0) {
             expect(result.ambiguousCells, `contradiction cell - ${context}`).toHaveLength(1)
-            expect(result.ambiguousCells[0].mask, `contradiction mask - ${context}`).toBe(0)
+            expect(result.ambiguousCells[0].value, `contradiction mask - ${context}`).toBe(0)
             return
         }
 
@@ -366,12 +366,12 @@ describe('solveFutoshiki - maxGuesses', () => {
             for (const remove of shuffled(removals, random)) {
                 const before = structuredClone(puzzle)
                 remove()
-                if (!solveFutoshiki(puzzle, {guesses: false}).unique && !solveFutoshiki(puzzle).unique) {
+                if (!solveFutoshiki(puzzle, {maxGuesses: 0}).unique && !solveFutoshiki(puzzle).unique) {
                     Object.assign(puzzle, before)
                 }
             }
 
-            if (solveFutoshiki(puzzle).unique && solveFutoshiki(puzzle, {guesses: false}).unresolved) return puzzle
+            if (solveFutoshiki(puzzle).unique && solveFutoshiki(puzzle, {maxGuesses: 0}).unresolved) return puzzle
         }
 
         throw new Error('no puzzle needing a guess was found')

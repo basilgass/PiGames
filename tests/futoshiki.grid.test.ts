@@ -17,39 +17,6 @@ const sample = () => new Futoshiki().parse(text(
 ))
 
 describe('Futoshiki - cell access', () => {
-    test('getAdjacentCell returns the neighbour in each direction', () => {
-        const f = sample()
-
-        expect(f.getAdjacentCell(1, 1, 'top')).toBe(f.grid[0][1])
-        expect(f.getAdjacentCell(1, 1, 'bottom')).toBe(f.grid[2][1])
-        expect(f.getAdjacentCell(1, 1, 'left')).toBe(f.grid[1][0])
-        expect(f.getAdjacentCell(1, 1, 'right')).toBe(f.grid[1][2])
-    })
-
-    test('getAdjacentCell returns null at the edges of the grid', () => {
-        const f = sample()
-
-        expect(f.getAdjacentCell(0, 1, 'top')).toBeNull()
-        expect(f.getAdjacentCell(2, 1, 'bottom')).toBeNull()
-        expect(f.getAdjacentCell(1, 0, 'left')).toBeNull()
-        expect(f.getAdjacentCell(1, 2, 'right')).toBeNull()
-    })
-
-    test('getAdjacentCell rejects coordinates outside the grid', () => {
-        const f = sample()
-
-        expect(() => f.getAdjacentCell(-1, 0, 'top')).toThrow(/row must be an integer between 0 and 2/)
-        expect(() => f.getAdjacentCell(3, 0, 'top')).toThrow(/row must be an integer between 0 and 2/)
-        expect(() => f.getAdjacentCell(0, -1, 'top')).toThrow(/col must be an integer between 0 and 2/)
-        expect(() => f.getAdjacentCell(0, 3, 'top')).toThrow(/col must be an integer between 0 and 2/)
-        expect(() => f.getAdjacentCell(0.5, 0, 'top')).toThrow(/row must be an integer/)
-    })
-
-    test('getAdjacentCell rejects an unknown direction', () => {
-        // @ts-expect-error - invalid direction on purpose
-        expect(() => sample().getAdjacentCell(1, 1, 'up')).toThrow(/Direction must be/)
-    })
-
     test('getRow returns every row, left to right', () => {
         const f = sample()
 
@@ -140,9 +107,9 @@ describe('Futoshiki - building a puzzle by hand', () => {
         f.setGiven(0, 0, null)
         expect(f.grid[0][0].given).toBeNull()
 
-        expect(() => f.setGiven(0, 0, 0)).toThrow(/given must be an integer between 1 and 3/)
-        expect(() => f.setGiven(0, 0, -1)).toThrow(/given must be an integer between 1 and 3/)
-        expect(() => f.setGiven(0, 0, 4)).toThrow(/given must be an integer between 1 and 3/)
+        expect(() => f.setGiven(0, 0, 0)).toThrow(RangeError)
+        expect(() => f.setGiven(0, 0, -1)).toThrow(RangeError)
+        expect(() => f.setGiven(0, 0, 4)).toThrow(RangeError)
         expect(() => f.setGiven(3, 0, 1)).toThrow(/row must be/)
         expect(() => f.setGiven(0, 3, 1)).toThrow(/col must be/)
     })

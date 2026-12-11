@@ -137,16 +137,16 @@ describe('SolverResult.difficultyRating', () => {
 
     test('is null when the search stopped early', () => {
         expect(solveFutoshiki(level3(), {maxGuesses: 1}).difficultyRating).toBeNull()
-        expect(solveFutoshiki(level1(), {guesses: false, subsets: false}).difficultyRating).toBeNull()
+        expect(solveFutoshiki(level1(), {maxGuesses: 0, subsets: false}).difficultyRating).toBeNull()
     })
 
     test('is given when the search is limited but goes to the end', () => {
         expect(solveFutoshiki(level3(), {maxGuesses: 2}).difficultyRating).toBe(3)
-        expect(solveFutoshiki(level0(), {guesses: false, subsets: false}).difficultyRating).toBe(0)
+        expect(solveFutoshiki(level0(), {maxGuesses: 0, subsets: false}).difficultyRating).toBe(0)
     })
 
     test('counts the subsets as soon as one of them changes a candidate', () => {
-        expect(solveFutoshiki(level1(), {guesses: false}).difficultyRating).toBe(1)
+        expect(solveFutoshiki(level1(), {maxGuesses: 0}).difficultyRating).toBe(1)
     })
 
     test('depends on the options: without subsets a guess replaces them', () => {
@@ -214,11 +214,11 @@ describe('rateDifficulty - generated puzzles follow the options of the generator
         Array.from({length: count}, () => rateDifficulty(new Futoshiki().generate(size, config).toPuzzle()))
 
     test('without guesses and without subsets, every puzzle is L0', () => {
-        expect(rateOfMany({guesses: false, subsets: false}).every(level => level === 0)).toBe(true)
+        expect(rateOfMany({maxGuesses: 0, subsets: false}).every(level => level === 0)).toBe(true)
     })
 
     test('without guesses, every puzzle is L0 or L1', () => {
-        expect(rateOfMany({guesses: false}).every(level => level === 0 || level === 1)).toBe(true)
+        expect(rateOfMany({maxGuesses: 0}).every(level => level === 0 || level === 1)).toBe(true)
     })
 
     test.each([1, 2, 3])('with maxGuesses %i, no puzzle is above the level maxGuesses + 1', (maxGuesses) => {

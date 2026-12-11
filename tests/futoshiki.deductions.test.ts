@@ -33,7 +33,7 @@ function seededRandom(seed: number): () => number {
 const track = {trackDeductions: true}
 const key = (d: { row: number, col: number }) => `${d.row},${d.col}`
 const emptyCells = (puzzle: FutoshikiPuzzle) => puzzle.givens.flat().filter(value => value === null).length
-const needsGuess = (puzzle: FutoshikiPuzzle) => !solveFutoshiki(puzzle, {guesses: false}).unique
+const needsGuess = (puzzle: FutoshikiPuzzle) => !solveFutoshiki(puzzle, {maxGuesses: 0}).unique
 
 /** Generates puzzles with a seeded Math.random, and keeps the ones that match the filter. */
 function generated(
@@ -160,7 +160,7 @@ describe('deductions - what the list holds', () => {
             '_ _ _ 4 _'
         ], {row: 4, col: 4, value: 2, technique: 'subset'}],
     ])('the first deduction is %s', (_, lines, expected) => {
-        const result = solveFutoshiki(puzzleOf(...lines), {guesses: false, ...track})
+        const result = solveFutoshiki(puzzleOf(...lines), {maxGuesses: 0, ...track})
 
         expect(result.deductions[0]).toEqual(expected)
     })
@@ -183,7 +183,7 @@ describe('deductions - what the list holds', () => {
 })
 
 describe('deductions - a puzzle solved by the logic alone', () => {
-    const puzzles = () => generated(6, {guesses: false}, () => true, 8)
+    const puzzles = () => generated(6, {maxGuesses: 0}, () => true, 8)
 
     test('lists every empty cell once, with the value of the solution', () => {
         for (const puzzle of puzzles()) {
@@ -206,7 +206,7 @@ describe('deductions - a puzzle solved by the logic alone', () => {
                 const known = structuredClone(puzzle)
                 deductions.slice(0, k).forEach(d => { known.givens[d.row][d.col] = d.value })
 
-                const again = solveFutoshiki(known, {guesses: false, ...track}).deductions
+                const again = solveFutoshiki(known, {maxGuesses: 0, ...track}).deductions
                 const next = deductions[k]
 
                 expect(again.some(d => key(d) === key(next) && d.value === next.value), `step ${k}`).toBe(true)
@@ -237,7 +237,7 @@ describe('deductions - a puzzle that needs a guess', () => {
     test('is the same list as the one of a search that never guesses', () => {
         for (const puzzle of puzzles()) {
             const complete = solveFutoshiki(puzzle, track).deductions
-            const logicOnly = solveFutoshiki(puzzle, {guesses: false, ...track}).deductions
+            const logicOnly = solveFutoshiki(puzzle, {maxGuesses: 0, ...track}).deductions
 
             expect(complete).toEqual(logicOnly)
         }
@@ -245,7 +245,7 @@ describe('deductions - a puzzle that needs a guess', () => {
 
     test('a search that never guesses keeps the list, although it does not finish', () => {
         for (const puzzle of puzzles()) {
-            const result = solveFutoshiki(puzzle, {guesses: false, ...track})
+            const result = solveFutoshiki(puzzle, {maxGuesses: 0, ...track})
 
             expect(result.unique).toBe(false)
             expect(result.unresolved).toBe(true)
@@ -256,7 +256,7 @@ describe('deductions - a puzzle that needs a guess', () => {
     test('the list is not changed by the limit of guesses', () => {
         for (const puzzle of puzzles()) {
             expect(solveFutoshiki(puzzle, {maxGuesses: 1, ...track}).deductions)
-                .toEqual(solveFutoshiki(puzzle, {guesses: false, ...track}).deductions)
+                .toEqual(solveFutoshiki(puzzle, {maxGuesses: 0, ...track}).deductions)
         }
     })
 

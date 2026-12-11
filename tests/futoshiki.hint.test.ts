@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
 import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {FutoshikiDeductionTechnique, HintType} from "../src/futoshiki/futoshiki.types"
+import type {FutoshikiDeductionTechnique} from "../src/futoshiki/futoshiki.types"
+import type {HintType} from "../src/types/solver.types"
 
 /**
  * The hint of a game:
@@ -227,7 +228,7 @@ describe('hint - a wrong value comes first', () => {
 describe('hint - following the hints', () => {
     test.each([4, 5, 6, 7])('a puzzle solved by the logic alone, size %i: the hints lead to the solution', (size) => {
         for (let seed = 1; seed <= 4; seed++) {
-            const game = generated(size, seed, {guesses: false})
+            const game = generated(size, seed, {maxGuesses: 0})
             const hints = followHints(game)
 
             expect(game.isSolved(), `seed ${seed}`).toBe(true)
@@ -236,7 +237,7 @@ describe('hint - following the hints', () => {
     })
 
     test('every hint is a right value on an empty cell, and the kind is a technique', () => {
-        const game = generated(6, 3, {guesses: false})
+        const game = generated(6, 3, {maxGuesses: 0})
         const solution = game.getSolution()!
 
         for (const hint of followHints(game)) {
@@ -246,21 +247,21 @@ describe('hint - following the hints', () => {
     })
 
     test('the number of hints is the number of empty cells', () => {
-        const game = generated(6, 5, {guesses: false})
+        const game = generated(6, 5, {maxGuesses: 0})
         const empty = game.grid.flat().filter(cell => cell.given === null).length
 
         expect(followHints(game)).toHaveLength(empty)
     })
 
     test('never gives the same cell twice', () => {
-        const hints = followHints(generated(7, 2, {guesses: false}))
+        const hints = followHints(generated(7, 2, {maxGuesses: 0}))
         const cells = hints.map(hint => `${hint.row},${hint.col}`)
 
         expect(new Set(cells).size).toBe(cells.length)
     })
 
     test('a player who fills the cells in the reverse order still gets right hints', () => {
-        const game = generated(6, 4, {guesses: false})
+        const game = generated(6, 4, {maxGuesses: 0})
         const solution = game.getSolution()!
         const empty = game.grid.flat().filter(cell => cell.given === null)
 
