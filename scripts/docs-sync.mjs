@@ -95,7 +95,8 @@ function cell(text) {
 const code = text => '`' + String(text).replace(/`/g, "'").replace(/\|/g, '\\|') + '`'
 
 /** The fragment is shown as it is: no Vue interpolation of `{{ }}` in the descriptions. */
-const wrap = lines => ['::: v-pre', '', ...lines, '', ':::', ''].join('\n')
+// The sources may have CRLF line endings (git on Windows): the fragments always have LF.
+const wrap = lines => ['::: v-pre', '', ...lines, '', ':::', ''].join('\n').replace(/\r\n/g, '\n')
 
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
@@ -306,7 +307,8 @@ const sorted = [...files].sort(([a], [b]) => a.localeCompare(b))
 const outdated = []
 for (const [file, content] of sorted) {
     const target = path.join(outDir, file)
-    if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== content) outdated.push(file)
+    // The line endings do not count: git may check the files out with CRLF (core.autocrlf on Windows).
+    if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n') !== content) outdated.push(file)
 }
 const existing = fs.existsSync(outDir) ? fs.readdirSync(outDir) : []
 const stale = existing.filter(file => !files.has(file))
