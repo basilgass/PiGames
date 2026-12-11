@@ -22,6 +22,7 @@ export default defineConfig({
 					{ text: "Futoshiki - API", link: "/games/futoshiki/api" },
 					{ text: "Hanji", link: "/games/hanji/" },
 					{ text: "Takuzu", link: "/games/takuzu/" },
+					{ text: "Takuzu - API", link: "/games/takuzu/api" },
 				]},
 		],
 	},

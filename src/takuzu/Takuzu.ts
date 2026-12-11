@@ -5,10 +5,34 @@ import {solveTakuzu} from "./Takuzu.solver"
 import {GameFacade} from "../pigame.facade"
 import type {SolverResult} from "../types/solver.types"
 
+/**
+ * A Takuzu game (binary puzzle): a grid of 0 and 1 where every row and every column holds as many 0 as 1, no three equal
+ * values follow each other, and no two rows (nor two columns) are the same.
+ *
+ * The size of the grid is an even number from 4 to 20, and rows and columns start at 0. The values are 0 and 1, and
+ * `null` is an empty cell. The notes of a cell are a mask of the values 0 and 1.
+ *
+ * The state, the history, the events, the snapshots, the validation, the hints and the notes come from `GameFacade`: see
+ * the documentation of `Futoshiki`, which works the same way. This class adds the rules of Takuzu.
+ */
 export class Takuzu extends GameFacade<TakuzuSpec> {
+
+	/** The smallest size of a grid. */
 	_minSize = 4
+	/** The greatest size of a grid. */
 	_maxSize = 20
 
+	// ---------------------------------------------------------------------------
+	// Validation
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Validates the values given by the player: the contradictions of every cell are reset, then flagged again when a
+	 * rule is broken: three equal values in a row, more than half of a value in a row or a column, or two identical rows
+	 * (or columns). Only the cells that have a value are checked, and the solution is not used.
+	 *
+	 * @returns the cells that have a contradiction, row by row
+	 */
 	validateUserValues(): TakuzuCell[] {
 		// Rules to check
 		// count of 0 or 1 < this._size/2
@@ -119,6 +143,11 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		return cells
 	}
 
+	// ---------------------------------------------------------------------------
+	// The rules of the game (hooks of GameFacade): the cells and the data
+	// ---------------------------------------------------------------------------
+
+	/** Hook: an empty cell, with a single kind of contradiction. */
 	protected override _createCell(row: number, col: number): TakuzuCell {
 		return {
 			row, col, given: null,
@@ -130,14 +159,57 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		}
 	}
 
-	protected override _solveGame(puzzle: TakuzuPuzzle, config: Partial<TakuzuConfig>): SolverResult<TakuzuDeductionTechnique> {
-		return solveTakuzu(puzzle, config)
+	/**
+	 * Hook: the size must be even, on top of the range of the sizes.
+	 *
+	 * @param size - the size
+	 * @returns the size
+	 * @throws RangeError if the size is out of range or odd
+	 */
+	protected override _validateSize(size: number): number {
+		const validatedSize = super._validateSize(size)
+		if (size % 2 !== 0) throw new RangeError('Puzzle size must be even')
+		return validatedSize
 	}
 
-	protected override _generatePuzzle(config: TakuzuConfig): TakuzuPuzzle {
-		return generatorTakuzuPuzzle(this, config)
+	/** Hook: a value of Takuzu is 0 or 1. */
+	protected override _validatePuzzleValue(value: number): boolean {
+		return value === 0 || value === 1
 	}
 
+	/**
+	 * Hook: checks the option of Takuzu (`bigHoles`) and gives it with its default value.
+	 *
+	 * @param config - the options given by the caller
+	 * @returns the options of the game, complete
+	 * @throws Error if `bigHoles` is not a boolean
+	 */
+	protected override _validateExtraConfig(config: Partial<TakuzuConfig>): Partial<TakuzuConfig> {
+		let cfg: Partial<TakuzuConfig> = {
+			bigHoles: true
+		}
+
+		if (config.bigHoles !== undefined) {
+			if (typeof config.bigHoles === 'boolean') cfg.bigHoles = config.bigHoles
+			else throw new Error('config.bigHoles must be a boolean')
+		}
+
+		return cfg
+	}
+
+	// ---------------------------------------------------------------------------
+	// The rules of the game (hooks of GameFacade): text, solver and generator
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Hook: reads the text of `parse`: one line for each row, one character for each cell. `0`, `o` or `O` is a 0, `1`, `x` or `X`
+	 * is a 1, `_` or a space is an empty cell. The game is not changed.
+	 *
+	 * @param text - the text: an even number of lines, each one of at most as many characters as there are lines
+	 * @returns the puzzle
+	 * @throws Error if the text is not valid (an odd number of lines, a line that is too long, or a character that is not a
+	 * value); for a character, the message gives its row and its column, starting at 0
+	 */
 	protected override _parseText(text: string): TakuzuPuzzle {
 		const lines = text.split(/\r?\n/)
 
@@ -157,33 +229,19 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 			if (value === '1' || value === 'x' || value === 'X') return 1
 			if (value === '_' || value === ' ') return null
 
-			throw new Error(`( ${row} ; ${col} ) : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
+			throw new Error(`Line ${row+1}, column ${col+1} : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
 		})
 
 		return {size, givens: validatedGrid}
 	}
 
-	protected override _validatePuzzleValue(value: number): boolean {
-		return value === 0 || value === 1
+	/** Hook: the solver of Takuzu. */
+	protected override _solveGame(puzzle: TakuzuPuzzle, config: Partial<TakuzuConfig>): SolverResult<TakuzuDeductionTechnique> {
+		return solveTakuzu(puzzle, config)
 	}
 
-	protected override _validateExtraConfig(config: Partial<TakuzuConfig>): Partial<TakuzuConfig> {
-		let cfg: Partial<TakuzuConfig> = {
-			bigHoles: true
-		}
-
-		if (config.bigHoles !== undefined) {
-			if (typeof config.bigHoles === 'boolean') cfg.bigHoles = config.bigHoles
-			else throw new Error('config.bigHoles must be a boolean')
-		}
-
-		return cfg
+	/** Hook: the generator of Takuzu. */
+	protected override _generatePuzzle(config: TakuzuConfig): TakuzuPuzzle {
+		return generatorTakuzuPuzzle(this, config)
 	}
-
-	protected override _validateSize(size: number): number {
-		const validatedSize = super._validateSize(size)
-		if (size % 2 !== 0) throw new RangeError('Puzzle size must be even')
-		return validatedSize
-	}
-
 }

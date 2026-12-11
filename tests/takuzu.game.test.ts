@@ -809,3 +809,134 @@ describe('Takuzu - notes of the player', () => {
         expect(restored.getUserCandidates(0, 0)).toEqual([0, 1])
     })
 })
+
+describe('Takuzu - setUserCandidates', () => {
+    /** The cell (0,0) is empty in PUZZLE, the cell (0,2) is a given. */
+    const game = () => new Takuzu().parse(PUZZLE)
+
+    test('writes exactly these notes: the bits 0 and 1', () => {
+        const t = game()
+
+        expect(t.setUserCandidates(0, 0, [0]).grid[0][0].userCandidates).toBe(0b01)
+        expect(t.setUserCandidates(0, 0, [1]).grid[0][0].userCandidates).toBe(0b10)
+        expect(t.setUserCandidates(0, 0, [0, 1]).grid[0][0].userCandidates).toBe(0b11)
+    })
+
+    test('replaces the previous notes, it does not toggle them', () => {
+        const t = game().setUserCandidates(0, 0, [0, 1])
+
+        t.setUserCandidates(0, 0, [1])
+
+        expect(t.getUserCandidates(0, 0)).toEqual([1])
+    })
+
+    test('the order and the repeated values do not matter', () => {
+        const t = game().setUserCandidates(0, 0, [1, 0, 1, 0])
+
+        expect(t.grid[0][0].userCandidates).toBe(0b11)
+    })
+
+    test('an empty list removes the notes', () => {
+        const t = game().setUserCandidates(0, 0, [0, 1])
+
+        t.setUserCandidates(0, 0, [])
+
+        expect(t.grid[0][0].userCandidates).toBe(0)
+    })
+
+    test('returns the game', () => {
+        const t = game()
+
+        expect(t.setUserCandidates(0, 0, [1])).toBe(t)
+    })
+
+    test('does not touch the value of the player nor the other cells', () => {
+        const t = game().setUserValue(0, 0, 1)
+
+        t.setUserCandidates(0, 0, [0])
+
+        expect(t.grid[0][0].userValue).toBe(1)
+        expect(t.grid[0][1].userCandidates).toBe(0)
+    })
+
+    test('one call is one move of the history, and one event', () => {
+        const t = game().setUserCandidates(0, 0, [0])
+        const listener = vi.fn()
+        t.onChange(listener)
+
+        t.setUserCandidates(0, 0, [1])
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener.mock.calls[0][0].changes).toEqual([
+            {row: 0, col: 0, kind: 'candidate', prevValue: 0b01, nextValue: 0b10}
+        ])
+
+        t.undo()
+        expect(t.getUserCandidates(0, 0)).toEqual([0])
+
+        t.redo()
+        expect(t.getUserCandidates(0, 0)).toEqual([1])
+    })
+
+    test('the same notes again are not a move: no event, nothing to undo', () => {
+        const t = game().setUserCandidates(0, 0, [1])
+        const listener = vi.fn()
+        t.onChange(listener)
+
+        t.setUserCandidates(0, 0, [1])
+        t.setUserCandidates(3, 3, [])
+
+        expect(listener).not.toHaveBeenCalled()
+        t.undo()
+        expect(t.canUndo()).toBe(false)
+    })
+
+    test.each([2, -1, 1.5, NaN])('refuses the value %s, and keeps the notes as they were', (value) => {
+        const t = game().setUserCandidates(0, 0, [1])
+
+        expect(() => t.setUserCandidates(0, 0, [0, value])).toThrow(RangeError)
+        expect(t.getUserCandidates(0, 0)).toEqual([1])
+    })
+
+    test('refuses null in the list: an empty note is the empty list', () => {
+        const t = game()
+
+        expect(() => t.setUserCandidates(0, 0, [null as unknown as number])).toThrow(RangeError)
+        expect(t.grid[0][0].userCandidates).toBe(0)
+    })
+
+    test('refuses a given cell, and bad coordinates', () => {
+        const t = game()
+
+        expect(() => t.setUserCandidates(0, 2, [1])).toThrow()
+        expect(() => t.setUserCandidates(N, 0, [1])).toThrow(RangeError)
+        expect(() => t.setUserCandidates(0, -1, [1])).toThrow(RangeError)
+        expect(t.grid[0][2].userCandidates).toBe(0)
+    })
+})
+
+describe('Takuzu - clearUserCandidates', () => {
+    const game = () => new Takuzu().parse(PUZZLE)
+
+    test('does nothing on a cell without note, nor on a given cell', () => {
+        const t = game()
+        const listener = vi.fn()
+        t.onChange(listener)
+
+        expect(() => t.clearUserCandidates(0, 0)).not.toThrow()
+        expect(() => t.clearUserCandidates(0, 2)).not.toThrow()
+
+        expect(listener).not.toHaveBeenCalled()
+        expect(t.canUndo()).toBe(false)
+    })
+
+    test('is one move that can be cancelled', () => {
+        const t = game().setUserCandidates(0, 0, [0, 1])
+
+        t.clearUserCandidates(0, 0)
+        expect(t.grid[0][0].userCandidates).toBe(0)
+
+        t.undo()
+        expect(t.getUserCandidates(0, 0)).toEqual([0, 1])
+    })
+})

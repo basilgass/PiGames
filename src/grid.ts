@@ -1,7 +1,14 @@
 import type {CellDirection} from "./types/game.types"
 
+/** A grid that a function reads and does not change: an array of rows, each row an array of values. */
 type ReadonlyGrid<T> = readonly (readonly T[])[]
 
+/**
+ * Calls a function for every cell of a grid, by row then by column.
+ *
+ * @param grid - the grid
+ * @param callback - receives the value, the row, the column and the grid
+ */
 export function forEach2D<T>(
 	grid: ReadonlyGrid<T>,
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void
@@ -13,6 +20,14 @@ export function forEach2D<T>(
 	}
 }
 
+/**
+ * Calls a function for every cell of one column, from top to bottom.
+ *
+ * @param grid - the grid
+ * @param col - the column
+ * @param callback - receives the value, the row, the column and the grid
+ * @throws Error if the column does not exist
+ */
 export function forEachInColumn<T>(
 	grid: ReadonlyGrid<T>,
 	col: number,
@@ -23,6 +38,14 @@ export function forEachInColumn<T>(
 	}
 }
 
+/**
+ * Calls a function for every cell of one row, from left to right.
+ *
+ * @param grid - the grid
+ * @param row - the row
+ * @param callback - receives the value, the row, the column and the grid
+ * @throws Error if the row does not exist
+ */
 export function forEachInRow<T>(
 	grid: ReadonlyGrid<T>,
 	row: number,
@@ -34,6 +57,16 @@ export function forEachInRow<T>(
 	}
 }
 
+/**
+ * Calls a function for every cell that is in the same column or in the same row as a cell: first the column, from
+ * top to bottom, then the row, from left to right.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param callback - receives the value, the row, the column and the grid
+ * @param includeSelf - true to call the function for the cell itself too (first); false by default
+ */
 export function forEachInOrthogonal<T>(
 	grid: ReadonlyGrid<T>,
 	row: number, col: number,
@@ -56,6 +89,13 @@ export function forEachInOrthogonal<T>(
 	}
 }
 
+/**
+ * Builds a new grid of the same shape, from the result of a function applied to every cell.
+ *
+ * @param grid - the grid
+ * @param callback - receives the value, the row, the column and the grid, and gives the new value
+ * @returns the new grid
+ */
 export function map2D<T, U>(
 	grid: ReadonlyGrid<T>,
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => U
@@ -65,12 +105,23 @@ export function map2D<T, U>(
 	)
 }
 
+/** A cell that `filter2D` found: its place and its value. */
 export interface TFilter2D<T> {
+	/** The row of the cell. */
 	row: number,
+	/** The column of the cell. */
 	col: number,
+	/** The value of the cell. */
 	value: T
 }
 
+/**
+ * Looks for the cells of a grid that a function accepts, by row then by column.
+ *
+ * @param grid - the grid
+ * @param callback - receives the value, the row, the column and the grid; true to keep the cell
+ * @returns the cells that were kept, with their place
+ */
 export function filter2D<T>(
 	grid: ReadonlyGrid<T>,
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean,
@@ -85,6 +136,13 @@ export function filter2D<T>(
 	return arr
 }
 
+/**
+ * Builds a square grid, with the value that a function gives for every cell.
+ *
+ * @param size - the number of rows (and of columns)
+ * @param callback - receives the row and the column, and gives the value of the cell
+ * @returns the new grid
+ */
 export function createGrid<T>(size: number, callback: (row: number, col: number) => T): T[][] {
 	const arr: T[][] = []
 	for (let row = 0; row < size; row++) {
@@ -97,6 +155,13 @@ export function createGrid<T>(size: number, callback: (row: number, col: number)
 	return arr
 }
 
+/**
+ * Tells if a function accepts every cell of a grid. The search stops at the first cell that is refused.
+ *
+ * @param grid - the grid
+ * @param callback - receives the value, the row, the column and the grid
+ * @returns true when every cell is accepted (and for an empty grid)
+ */
 export function every2D<T>(
 	grid: ReadonlyGrid<T>,
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean
@@ -110,6 +175,13 @@ export function every2D<T>(
 	return true
 }
 
+/**
+ * Tells if a function accepts at least one cell of a grid. The search stops at the first cell that is accepted.
+ *
+ * @param grid - the grid
+ * @param callback - receives the value, the row, the column and the grid
+ * @returns true when a cell is accepted (never for an empty grid)
+ */
 export function some2D<T>(
 	grid: ReadonlyGrid<T>,
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => boolean
@@ -124,6 +196,16 @@ export function some2D<T>(
 	return false
 }
 
+/**
+ * Gives the values of the cells that are in the same column or in the same row as a cell: first the column, from top
+ * to bottom, then the row, from left to right.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param includeSelf - true to put the value of the cell itself first; false by default
+ * @returns the values
+ */
 export function getOrthogonals<T>(
 	grid: ReadonlyGrid<T>,
 	row: number,
@@ -148,13 +230,27 @@ export function getOrthogonals<T>(
 	return arr
 }
 
+/** The neighbours of a cell, on its four sides; `null` where the cell is on the edge of the grid. */
 export interface GridCellAdjacent<T> {
+	/** The value above the cell. */
 	top: T | null,
+	/** The value below the cell. */
 	bottom: T | null,
+	/** The value on the left of the cell. */
 	left: T | null,
+	/** The value on the right of the cell. */
 	right: T | null
 }
 
+/**
+ * Gives the neighbours of a cell, at a distance, on the four sides.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param offset - the distance, 1 for the cells next to it (the default)
+ * @returns the value on each side, or `null` when that place is outside the grid
+ */
 export function getAdjacentCells<T>(grid: ReadonlyGrid<T>, row: number, col: number, offset = 1): GridCellAdjacent<T> {
 	return {
 		top: grid[row - offset]?.[col] ?? null,
@@ -164,6 +260,15 @@ export function getAdjacentCells<T>(grid: ReadonlyGrid<T>, row: number, col: num
 	}
 }
 
+/**
+ * Tells if a value is a square grid: an array of `size` rows, each row an array of `size` items. The content of the
+ * cells is not checked. It is meant for data that come from outside, so a value that is not an array is accepted as
+ * a parameter and answers false.
+ *
+ * @param grid - the value to check
+ * @param targetSize - the size that the grid must have; 0 (the default) accepts any size
+ * @returns true when the grid is square, and has the size asked
+ */
 export function isGridSquare(grid: unknown[][], targetSize = 0) {
 	if (!Array.isArray(grid)) return false
 
@@ -174,6 +279,14 @@ export function isGridSquare(grid: unknown[][], targetSize = 0) {
 	return grid.every(row => Array.isArray(row) && row.length === size)
 }
 
+/**
+ * Reads a cell of a grid of numbers, without throwing for a negative row or column.
+ *
+ * @param grid - the grid
+ * @param row - the row
+ * @param col - the column
+ * @returns the value, or `null` when the row or the column is negative
+ */
 export function getCell(grid: number[][], row: number, col: number) {
 	if (row < 0) return null
 	if (col < 0) return null
@@ -181,6 +294,16 @@ export function getCell(grid: number[][], row: number, col: number) {
 	return grid[row][col]
 }
 
+/**
+ * Gives the cells that follow a cell in a direction: the nearest one first.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param direction - the side
+ * @param maxNeighbours - how many cells to give at most; 2 by default
+ * @returns the cells that are inside the grid, in the order of the walk (fewer than `maxNeighbours` near an edge)
+ */
 export function getNeighbours<T>(grid: T[][], row: number, col: number, direction: CellDirection, maxNeighbours = 2): T[] {
 
 	const dx = direction === 'top' || direction === 'bottom' ? 0 : 1

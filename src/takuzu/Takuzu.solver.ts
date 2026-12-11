@@ -5,24 +5,46 @@ import {UnsolvableError} from "../pigame.errors"
 import type {SolverDeduction, SolverResult} from "../types/solver.types"
 
 
+/**
+ * Takuzu solver, with logic and backtracking.
+ *
+ * The search is complete unless the options say otherwise: the answer says whether the puzzle has exactly one
+ * solution, and `unique` is never true when the search stopped early (`maxGuesses` is 0, or reached).
+ *
+ * @param puzzle - the puzzle to solve; it is never modified
+ * @param config - the options of the search (see `TakuzuConfig`): `bigHoles`, `maxGuesses`, `trackDeductions`
+ * @returns the answer of the solver: a solution, its uniqueness, where the puzzle is ambiguous, and the number
+ * of guesses that the search needed (the level is 0 without guess, then the number of guesses up to 5)
+ */
 export function solveTakuzu(puzzle: TakuzuPuzzle, config?: Partial<TakuzuConfig>): SolverResult<TakuzuDeductionTechnique> {
 	return new TakuzuSearch(puzzle, config).run()
 }
 
+/** The state of a grid after the logic has been applied as far as it goes. */
 interface GridValidation {
 	/**
-	 * - `resolved`: every cell has a single value and every sign is respected
+	 * - `resolved`: every cell has a value and every rule is respected
 	 * - `ambiguous`: stuck, a guess is needed
 	 * - `contradiction`: the grid cannot be solved
 	 * - `unresolved`: stuck, and guesses are disabled
 	 */
 	result: 'resolved' | 'ambiguous' | 'contradiction' | 'unresolved',
-	/** The ambiguous cells (`ambiguous`), or the cell of the contradiction with a mask of 0 (`contradiction`). */
+	/** The ambiguous cells (`ambiguous`), or the cell of the contradiction (`contradiction`). */
 	cause: RowColValue[]
 }
 
 
+/**
+ * One search of the solutions of a Takuzu puzzle.
+ *
+ * The logic fills what the rules force (`single`, `remaining`, `hole`), as long as something changes. When stuck,
+ * a cell is guessed (first with 0, then with 1) and the grid before the guess is kept on a stack to be tried again
+ * (backtracking). The search stops at the second solution, or when `maxGuesses` is reached.
+ *
+ * With the option `trackDeductions`, the cells found by the logic are recorded, until the first guess.
+ */
 class TakuzuSearch {
+	/** The number of rows (and of columns). */
 	#size: number
 	/** The displayed values of the puzzle (null when hidden). */
 	#grid: (number | null)[][]
@@ -33,6 +55,7 @@ class TakuzuSearch {
 	/** The grids to try after a guess: the grid before the guess, with the cell and its remaining values. */
 	#gridStack: { row: number, col: number, grid: (number | null)[][] }[] = []
 
+	/** The counters of the current grid, and of the search. */
 	#counter: {
 		/** The number of cells that have a single value in the current grid. */
 		'singles': number,
@@ -50,6 +73,7 @@ class TakuzuSearch {
 	/** The technique that is running: it is the one recorded when a cell gets a single value. */
 	#deductionTechnique: TakuzuDeductionTechnique = 'single'
 
+	/** The options of the search, with their default values. */
 	#config: TakuzuConfig
 
 	/**
@@ -72,7 +96,6 @@ class TakuzuSearch {
 
 		this.#config = Object.assign(
 			{}, {
-				guesses: true,
 				bigHoles: true,
 				maxGuesses: Infinity,
 				trackDeductions: false
@@ -81,6 +104,11 @@ class TakuzuSearch {
 
 	}
 
+	/**
+	 * Runs the search.
+	 *
+	 * @returns the answer of the solver
+	 */
 	run(): SolverResult<TakuzuDeductionTechnique> {
 		this.#counter = {
 			singles: 0,
@@ -196,6 +224,12 @@ class TakuzuSearch {
 		}
 	}
 
+	/**
+	 * Starts again from a grid: the candidates are the values of the grid, and the counters of 0 and of 1 of every
+	 * row and column are counted again.
+	 *
+	 * @param grid - the grid, with `null` for an empty cell
+	 */
 	#initGrid(grid: (number | null)[][]) {
 		this.#counter.singles = 0
 		this.#counter.row0Count = new Array<number>(this.#size).fill(0)
@@ -223,6 +257,12 @@ class TakuzuSearch {
 		})
 	}
 
+	/**
+	 * Takes the next grid to try from the stack: the guessed cell gets 0 the first time, then 1 the second time, and
+	 * the grid is not kept after that.
+	 *
+	 * @throws UnsolvableError if the guessed cell already has both values
+	 */
 	#popGrid() {
 		if (this.#gridStack.length === 0) {
 			// No grid anymore ! WHAT TO DO?
@@ -249,6 +289,13 @@ class TakuzuSearch {
 
 	}
 
+	/**
+	 * Applies the logic as long as something changes: the single values, then the remaining values, then the big
+	 * holes (with `bigHoles`). Then the grid is resolved, ambiguous (a guess is needed, when `maxGuesses` allows it),
+	 * unresolved, or contradictory.
+	 *
+	 * @returns the state of the grid, with the cells that explain it
+	 */
 	#validateGrid(): GridValidation {
 		let changed = true
 
@@ -321,6 +368,12 @@ class TakuzuSearch {
 		return {result: 'unresolved', cause: []}
 	}
 
+	/**
+	 * Technique `remaining`: a row or a column that already holds half of its cells with 0 (or 1) gets the other value
+	 * in its empty cells.
+	 *
+	 * @returns true if a cell changed
+	 */
 	#cleanRemainingValues(): boolean {
 		this.#deductionTechnique = 'remaining'
 
@@ -351,6 +404,14 @@ class TakuzuSearch {
 		return changed
 	}
 
+	/**
+	 * Gives a value to every empty cell of a row or of a column.
+	 *
+	 * @param direction - `row` or `col`
+	 * @param id - the index of the row or of the column
+	 * @param value - the value to write
+	 * @returns true if a cell changed
+	 */
 	#cleanFillWith(direction: 'row' | 'col', id: number, value: number): boolean {
 		let changed = false
 		if (direction === 'row') {
@@ -374,6 +435,12 @@ class TakuzuSearch {
 		return changed
 	}
 
+	/**
+	 * Technique `single`: three equal values in a row are forbidden, so a pair (`00_`, `_11`) or a hole (`0_0`) forces the
+	 * cell next to it, whatever the side.
+	 *
+	 * @returns true if a cell changed
+	 */
 	#cleanSingles(): boolean {
 		this.#deductionTechnique = "single"
 		let changed = false
@@ -399,6 +466,11 @@ class TakuzuSearch {
 		return changed
 	}
 
+	/**
+	 * Technique `hole`, in the rows and in the columns (see `#cleanBigHoleDirection`).
+	 *
+	 * @returns true if a cell changed
+	 */
 	#cleanBigHole() {
 		this.#deductionTechnique = "hole"
 
@@ -414,6 +486,13 @@ class TakuzuSearch {
 		return rowChanged || colChanged
 	}
 
+	/**
+	 * When only one value of a line is left to place, a hole of three empty cells next to its complement (`0___` or `___0`
+	 * for a 1 left) or a hole of four empty cells (`____`) cannot hold it at the ends: those cells take the complement.
+	 *
+	 * @param direction - `row` or `col`
+	 * @returns true if a cell changed
+	 */
 	#cleanBigHoleDirection(direction: 'row' | 'col'): boolean {
 		let changed = false
 
@@ -467,20 +546,24 @@ class TakuzuSearch {
 		return changed
 	}
 
+	/** A row as a text: `_` for an empty cell, `0` or `1` otherwise. */
 	#rowString(row: number) {
 		return this.#candidates[row].map(v => v === null ? '_' : v).join('')
 	}
 
+	/** A column as a text: `_` for an empty cell, `0` or `1` otherwise. */
 	#colString(col: number) {
 		return this.#candidates.map(line => line[col] === null ? '_' : line[col]).join('')
 	}
 
+	/** The other value: 1 for 0, 0 for 1, and `null` for `null`. */
 	#complement(value: number | null): number | null {
 		if (value === null) return value
 
 		return value === 0 ? 1 : 0
 	}
 
+	/** The opposite side of a direction. */
 	#opposite(direction: CellDirection): CellDirection {
 		if (direction === 'left') return 'right'
 		if (direction === 'right') return 'left'
@@ -489,6 +572,13 @@ class TakuzuSearch {
 		return 'top'
 	}
 
+	/**
+	 * Looks at one side of a cell for the technique `single`.
+	 *
+	 * @param cells - the neighbours of the cell at a distance 1 and at a distance 2
+	 * @param direction - the side
+	 * @returns the value that the cell must take (the complement of a pair or of a hole), or `null` when nothing is forced
+	 */
 	#getSingleValue(cells: GridCellAdjacent<number | null>[], direction: CellDirection): number | null {
 		// Pair
 		if (
@@ -507,6 +597,13 @@ class TakuzuSearch {
 		return null
 	}
 
+	/**
+	 * Writes the value of a cell, counts it, checks the rules and records the deduction (with `trackDeductions`, before
+	 * the first guess).
+	 *
+	 * @returns true if the cell changed, false if it already had this value
+	 * @throws UnsolvableError if the cell has another value, or if the new value breaks a rule
+	 */
 	#updateValue(row: number, col: number, value: number): boolean {
 		const currentValue = this.#candidates[row][col]
 		if (currentValue !== null) {
@@ -533,6 +630,12 @@ class TakuzuSearch {
 		return true
 	}
 
+	/**
+	 * Checks the rules after a cell changed: a row or a column cannot hold more than half of a value, and three equal
+	 * values cannot follow each other. The rule of the identical rows and columns is only checked in `#isResolved`.
+	 *
+	 * @throws UnsolvableError if a rule is broken
+	 */
 	#cellRaiseContradiction(row: number, col: number) {
 		const max = this.#size / 2
 
@@ -556,6 +659,10 @@ class TakuzuSearch {
 		// TODO : add the check if the cell fills a row or a column.
 	}
 
+	/**
+	 * Prepares a guess: the empty cell with the most filled cells around it (in its row and its column) is chosen, and
+	 * the grid is put on the stack with that cell. Nothing is done when there is no empty cell.
+	 */
 	#guessGrid() {
 		// The first null set.
 		let cell: RowCol = {row: -1, col: -1}
@@ -584,6 +691,10 @@ class TakuzuSearch {
 		this.#gridStack.push({row: cell.row, col: cell.col, grid})
 	}
 
+	/**
+	 * Tells if the grid is complete and respects the rules: half of each value in every row and column, and no two
+	 * identical rows or columns.
+	 */
 	#isResolved(): boolean {
 		const n = this.#size / 2
 		if (this.#counter.row0Count.some(count => count !== n)) return false

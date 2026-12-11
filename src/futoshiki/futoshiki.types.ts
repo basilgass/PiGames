@@ -91,11 +91,12 @@ export interface FutoshikiConfig {
 	 */
 	subsets: boolean,
 	/**
-	 * The maximum number of guesses of one search.
+	 * The maximum number of guesses of one search, from 0 to 20 (the limit of the game: above it, a puzzle is not a game any more).
 	 * When it is reached, the solver stops without a verdict (`unresolved`) and never claims uniqueness.
-	 * 0 means no guess at all, like `guesses: false`.
+	 * 0 means no guess at all: the logic alone. `solveFutoshiki` called alone has no limit by default.
 	 *
-	 * @default Infinity
+	 * @default 20
+	 * @throws RangeError when it is not a number from 0 to 20
 	 */
 	maxGuesses: number,
 	/**
@@ -118,11 +119,11 @@ export interface FutoshikiConfig {
 	 */
 	trackDeductions: boolean,
 	/**
-	 * Used by the generator: the lowest level wanted, from 0 to 6 (see `rateDifficulty`). The generator makes
+	 * Used by the generator: the lowest level wanted, from 0 to 6 (see `getDifficulty`). The generator makes
 	 * new puzzles until one reaches the level, with a limit of attempts (`maxAttempts`); when the limit is
 	 * reached, it gives the best puzzle that it made, which can be below the level. Without it (or 0), the first
-	 * puzzle is given. The level must be reachable with the other options: from 2, `guesses` must be on and
-	 * `maxGuesses` at least the level minus 1.
+	 * puzzle is given. The level must be reachable with the other options: from 2, `maxGuesses` must be at least
+	 * the level minus 1.
 	 *
 	 * @default 0
 	 * @throws RangeError when it is not an integer from 0 to 6
@@ -132,7 +133,7 @@ export interface FutoshikiConfig {
 	 * Used by the generator: the most puzzles that it makes to reach `minDifficulty`, the first one included.
 	 * From 1 to 20, 10 by default. With 1, the first puzzle is given. Every attempt is a whole generation, so the
 	 * time is multiplied by the number of attempts that are made: lower it with options that make the generation
-	 * slow (no `maxGuesses` on a 8x8 or a 9x9). It has no effect without `minDifficulty`.
+	 * slow (a high `maxGuesses` on a large grid). It has no effect without `minDifficulty`.
 	 *
 	 * @default 10
 	 * @throws RangeError when it is not an integer from 1 to 20
@@ -148,11 +149,18 @@ export interface FutoshikiConfig {
 export type FutoshikiDeductionTechnique = 'single' | 'inequality' | 'hidden single' | 'subset'
 
 
+/** The types of the Futoshiki game, for `GameFacade`. */
 export interface FutoshikiSpec {
+	/** The options of the solver and of the generator. */
 	config: FutoshikiConfig,
+	/** The contradictions of a cell: the same value in the line, and the four signs. */
 	contradiction: { value: boolean, right: boolean, bottom: boolean, left: boolean, top: boolean },
+	/** A cell of the grid. */
 	cell: FutoshikiCell,
+	/** The puzzle: the displayed values and the signs. */
 	puzzle: FutoshikiPuzzle,
+	/** The whole state of a game. */
 	snapshot: FutoshikiSnapshot,
+	/** The techniques of the logic of the solver. */
 	technique: FutoshikiDeductionTechnique
 }

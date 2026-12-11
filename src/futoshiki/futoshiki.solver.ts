@@ -37,7 +37,9 @@ interface GridValidation {
 
 /** The inequalities, as the cells store them: the sign on the right and below a cell. */
 interface Inequalities {
+	/** The sign between a cell and the cell on its right. */
 	right: FutoshikiInequalityType[][]
+	/** The sign between a cell and the cell below it. */
 	bottom: FutoshikiInequalityType[][]
 }
 
@@ -47,6 +49,7 @@ interface FlatInequality {
 	greater: RowCol,
 	/** The cell that must hold the smaller value. */
 	smaller: RowCol,
+	/** The sign, as stored on the left (or upper) cell. */
 	value: '<' | '>',
 	/** True when both cells have a single value and the sign is respected: nothing left to do. */
 	isResolved: boolean
@@ -56,10 +59,11 @@ interface FlatInequality {
  * Futoshiki Solver - using bit masks and backtracking.
  *
  * The search is complete unless the options say otherwise: the answer says whether the puzzle has exactly one
- * solution, and `unique` is never true when the search stopped early (`guesses` off, or `maxGuesses` reached).
+ * solution, and `unique` is never true when the search stopped early (`maxGuesses` is 0, or reached). Called
+ * alone, the solver has no limit of guesses by default; the game limits it to 20.
  *
  * @param puzzle - the puzzle to solve; it is never modified
- * @param config - the options of the search (see `FutoshikiConfig`): `subsets`, `guesses`, `maxGuesses`,
+ * @param config - the options of the search (see `FutoshikiConfig`): `subsets`, `maxGuesses`,
  * `trackDeductions`
  * @returns the answer of the solver: a solution, its uniqueness, where the puzzle is ambiguous, and the number
  * of guesses that the search needed
@@ -98,6 +102,7 @@ export function rateDifficulty(puzzle: FutoshikiPuzzle): number | null {
  * found in a branch of a guess depends on that guess, so it is never recorded.
  */
 class FutoshikiSearch {
+	/** The number of rows (and of columns). */
 	#size: number
 	/** The displayed values of the puzzle (`null` when hidden). */
 	#grid: (number | null)[][]
@@ -113,6 +118,7 @@ class FutoshikiSearch {
 	/** The grids to try after a guess: the grid before the guess, with the cell and its remaining values. */
 	#gridStack: { row: number, col: number, grid: number[][] }[] = []
 
+	/** The counters of the current grid, and of the search. */
 	#counter: {
 		/** The number of cells that have a single value in the current grid. */
 		'singles': number,
@@ -127,6 +133,7 @@ class FutoshikiSearch {
 	/** The technique that is running: it is the one recorded when a cell gets a single value. */
 	#deductionTechnique: FutoshikiDeductionTechnique = 'single'
 
+	/** The options of the search, with their default values. */
 	#config: FutoshikiConfig
 
 	/**

@@ -3,19 +3,34 @@ import type {Takuzu} from "./Takuzu"
 import type {TakuzuConfig, TakuzuPuzzle} from "./Takuzu.types"
 import {shuffleArray} from "../HelpersFunction"
 import {solveTakuzu} from "./Takuzu.solver"
-import {forEach2D} from "../grid"
+import {forEach2D, getCell} from "../grid"
 import type {Difficulty, RowCol} from "../types/game.types"
 import {RandomFillAttemps} from "../pigame.errors"
 
+/** A clue of the puzzle: a displayed value, that the generator may hide. */
 interface GeneratorValueClue extends RowCol {
+	/** The kind of clue: always a value in Takuzu. */
 	type: 'value',
+	/** The value, 0 or 1. */
 	value: number,
 }
 
+/** A clue of the puzzle. Takuzu has only the displayed values. */
 type GeneratorClue = GeneratorValueClue
 
+/** The dead ends that the filling of a grid accepts before it gives up and starts again with a new grid. */
 const MAX_ATEMPTS = 300
+/** The grids that the generator starts at most before it gives up. */
 const MAX_UNLOCK = 2000
+/**
+ * Ready-made options for `Takuzu.generate(size, config)`, one for each difficulty. Each preset is a
+ * `Partial<TakuzuConfig>`: give it as it is, or spread it to change one option.
+ *
+ * - `easy`: the default options
+ * - `medium`: with the big holes
+ * - `hard`: with the big holes, at most 2 guesses
+ * - `expert`: at most 4 guesses, and a puzzle of level 2 at least
+ */
 export const TAKUZU_PRESETS: Record<Difficulty, Partial<TakuzuConfig>> = {
 	easy: {},
 	medium: {bigHoles: true},
@@ -23,6 +38,19 @@ export const TAKUZU_PRESETS: Record<Difficulty, Partial<TakuzuConfig>> = {
 	expert: {maxGuesses: 4, minDifficulty: 2}
 }
 
+/**
+ * Generates a puzzle with exactly one solution (within the limit of guesses).
+ *
+ * A random complete grid is built and every value is displayed. The values are then shuffled and hidden one by
+ * one: a value is put back when the solver can no longer prove that the solution is unique. With `minDifficulty`,
+ * a puzzle rated below that level is dropped and a new one is made, up to `maxAttempts` attempts; when no attempt
+ * reaches the level, the best one is given.
+ *
+ * @param takuzu - an empty game of the wanted size; it is used to build the puzzles
+ * @param config - the options given to the solver and to the generator
+ * @returns the generated puzzle
+ * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
+ */
 export function generatorTakuzuPuzzle(takuzu: Takuzu, config?: Partial<TakuzuConfig>): TakuzuPuzzle {
 	const difficulty = validateInteger(config?.minDifficulty ?? 0, 0, 6, 'difficulty')
 	const maxAttempts = validateInteger(config?.maxAttempts ?? 10, 1, 20, 'attempts')
@@ -49,6 +77,13 @@ export function generatorTakuzuPuzzle(takuzu: Takuzu, config?: Partial<TakuzuCon
 	return bestPuzzle
 }
 
+/**
+ * Generates one puzzle, and rates it.
+ *
+ * @param takuzu - an empty game of the wanted size
+ * @param config - the options given to the solver
+ * @returns the puzzle, and its rating (the one of the last search that proved the puzzle unique)
+ */
 function generateOneTakuzuPuzzle(takuzu: Takuzu, config?: Partial<TakuzuConfig>): {
 	puzzle: TakuzuPuzzle,
 	rating: number
@@ -84,6 +119,12 @@ function generateOneTakuzuPuzzle(takuzu: Takuzu, config?: Partial<TakuzuConfig>)
 	return {puzzle: takuzu.toPuzzle(), rating}
 }
 
+/**
+ * Builds a random complete grid, and the list of all its clues: every value.
+ *
+ * @param size - the size of the grid
+ * @returns the complete grid and its clues
+ */
 function buildClues(size: number): { grid: (number | null)[][], clues: GeneratorClue[] } {
 	const grid = fillTakuzuAttempts(size)
 
@@ -96,6 +137,13 @@ function buildClues(size: number): { grid: (number | null)[][], clues: Generator
 	return {grid, clues}
 }
 
+/**
+ * Fills a grid at random, and starts again when the filling goes into too many dead ends.
+ *
+ * @param size - the size of the grid: an even number from 4 to 20
+ * @returns the complete grid
+ * @throws Error if the size is odd, or if no grid could be built
+ */
 function fillTakuzuAttempts(size: number) {
 	validateSize(size, 4, 20)
 
@@ -116,6 +164,15 @@ function fillTakuzuAttempts(size: number) {
 	throw new Error('Unable to create a grid')
 }
 
+/**
+ * Fills a grid with 0 and 1, cell by cell, going back at a dead end. A value can be written when its row and its
+ * column still need it, when it makes no three equal values in a row, and when it does not make a row or a column
+ * that already exists.
+ *
+ * @param size - the size of the grid
+ * @returns the complete grid
+ * @throws RandomFillAttemps if the search goes into too many dead ends
+ */
 function fillTakuzuGrid(size: number): number[][] {
 	const grid: number[][] = Array.from({length: size},
 		() => new Array<number>(size).fill(-1)
@@ -129,13 +186,6 @@ function fillTakuzuGrid(size: number): number[][] {
 		new Array<number>(size).fill(size / 2),
 		new Array<number>(size).fill(size / 2)
 	]
-
-	function getCell(grid: number[][], row: number, col: number) {
-		if (row < 0) return null
-		if (col < 0) return null
-
-		return grid[row][col]
-	}
 
 	function isValueAvailable(row: number, col: number, value: 0 | 1): boolean {
 		if (rowCount[value][row] === 0 || colCount[value][col] === 0) return false

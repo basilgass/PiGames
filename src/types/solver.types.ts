@@ -20,14 +20,14 @@ export interface SolverResult<DeductionsNamesType> {
 	unique: boolean,
 	/**
 	 * - several solutions: the ambiguous cells of the first grid that needed a guess
-	 * - no solution: the cell where the contradiction was found, with a mask equal to 0
+	 * - no solution: the cell where the contradiction was found (its `value` is a mask of 0 for Futoshiki, `null` for Takuzu)
 	 * - otherwise: empty
 	 */
 	ambiguousCells: RowColValue[],
 	/**
 	 * True when no solution was found: the puzzle is contradictory (`ambiguousCells` holds one cell
-	 * with a mask of 0), or the search stopped early because guesses are disabled or `maxGuesses`
-	 * is reached (`ambiguousCells` is empty).
+	 * where the contradiction was found), or the search stopped early because `maxGuesses` is 0 or reached
+	 * (`ambiguousCells` is empty).
 	 */
 	unresolved: boolean,
 	/**

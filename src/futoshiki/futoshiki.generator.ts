@@ -9,13 +9,17 @@ import type {Difficulty, RowCol} from "../types/game.types"
 
 /** A clue that is a displayed value. */
 interface GeneratorValueClue extends RowCol {
+	/** The kind of clue: a value. */
 	type: 'value',
+	/** The displayed value. */
 	value: number,
 }
 
 /** A clue that is an inequality sign, on the right or below the cell. */
 interface GeneratorSignClue extends RowCol {
+	/** The side of the cell where the sign is stored. */
 	type: 'right' | 'bottom',
+	/** The sign. */
 	value: '>' | '<',
 }
 
@@ -50,8 +54,8 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
  * is unique. The order of the shuffle depends on `clueWeight`: with the default weights (3 for the values,
  * 1 for the signs), the values come earlier than the signs, so they are more often hidden.
  *
- * The difficulty comes from what the solver is allowed to do: without `guesses`, the puzzle is solved by the
- * logic alone; with `maxGuesses`, it needs at most that number of guesses. A low `maxGuesses` also makes the
+ * The difficulty comes from what the solver is allowed to do: with `maxGuesses: 0`, the puzzle is solved by the
+ * logic alone; otherwise it needs at most that number of guesses. A low `maxGuesses` also makes the
  * generation much faster, and the puzzle still has exactly one solution (it only keeps more clues).
  *
  * That ceiling is not a minimum: with `minDifficulty`, a puzzle rated below that level is dropped and a new one is
@@ -60,7 +64,7 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
  * the best one is given (the first of them when several are as good).
  *
  * @param futoshiki - an empty game of the wanted size; it is used to build the puzzles
- * @param config - the options given to the solver (`subsets`, `guesses`, `maxGuesses`) and to the generator
+ * @param config - the options given to the solver (`subsets`, `maxGuesses`) and to the generator
  * (`clueWeight`, `minDifficulty`, `maxAttempts`)
  * @returns the generated puzzle: the first one, or the best one when `minDifficulty` is given
  * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
@@ -92,6 +96,13 @@ export function generateFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<F
 }
 
 
+/**
+ * Generates one puzzle, and rates it.
+ *
+ * @param futoshiki - an empty game of the wanted size
+ * @param config - the options given to the solver and to the generator
+ * @returns the puzzle, and its rating (the one of the last search that proved the puzzle unique)
+ */
 function generateOneFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<FutoshikiConfig>) {
 	const size = futoshiki.size
 	let rating = 0

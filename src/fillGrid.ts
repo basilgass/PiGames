@@ -1,6 +1,15 @@
 import {validateSize} from "./validate"
 import {bits} from "./bits"
 
+/**
+ * Builds a random Latin square: a grid where each value from 1 to `size` appears exactly once in every row and every
+ * column. The cells are filled one by one, with a random order of the values, and the search goes back when it
+ * reaches a dead end.
+ *
+ * @param size - the size of the grid, from 1 to 20
+ * @returns the grid, by row then by column
+ * @throws RangeError if the size is not valid
+ */
 export function fillGrid(size: number): number[][] {
     validateSize(size, 1, 20)
 

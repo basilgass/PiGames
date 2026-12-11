@@ -11,7 +11,8 @@ The tables of members, fields and types of this page are **generated** from the 
 ## Overview
 
 - `Futoshiki` holds **the state of a game**: a grid of cells, with the displayed values (`given`), the inequality signs between neighbour cells, the values entered by the player (`userValue`) and the player's notes (`userCandidates`).
-- Rows and columns start at **0**. The size of a grid is from **3 to 9**.
+- Most of the members come from `GameFacade`, the base class that `Futoshiki` shares with the other games of the library (`Takuzu`): the history, the events, the snapshots, the validation, the hints and the notes work the same way in all of them. `Futoshiki` adds the signs between the cells and its own rules.
+- Rows and columns start at **0**. The size of a grid is from **3 to 9**. An empty cell is `null`.
 - The facade draws nothing. It keeps the history of the player's moves (`undo`, `redo`) and **tells the interface** when something changes (`onChange`).
 - A new game is **empty** (size 0): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
 - Most of the writing methods return the game (`this`) and can be chained.
@@ -112,18 +113,28 @@ The whole state of a game, with nothing computed: the puzzle, the player's value
 
 | Line | Column | Content |
 |---|---|---|
-| even | even | a value from 1 to n, or `_` for an empty cell (`0` and a space are read as empty too) |
+| even | even | a value from 1 to n, or `_` or a space for an empty cell (`0` is not a value: it is refused) |
 | even | odd | `<`, `>` or a space: the sign between two cells of a row |
 | odd | even | `^` (the upper cell is smaller), `v` (the upper cell is greater) or a space |
 | odd | odd | a space |
 
-When the text is invalid, `parse` throws an error that gives the **line and the column** of the text, and the game is **not changed**: nothing is replaced and no event is emitted.
+When the text is invalid, `parse` throws an error that gives the **line and the column** of the text (both starting at **1**, as the user reads it, whereas the table above counts from 0), with the original error in `cause`. The game is **not changed**: nothing is replaced and no event is emitted.
 
 ### Loading and saving a game
 
 <!--@include: ./_generated/members-Futoshiki-loading-and-saving-a-game.md-->
 
 `fromPuzzle`, `fromSnapshot`, `generate`, `parse` and `emptyGrid` **replace the whole game**: the history is emptied and the `grid` event is emitted.
+
+`share()` writes the puzzle in the format of `parse` (`parse(share())` gives back the same puzzle): the displayed values and the signs, never the values and the notes of the player.
+
+### Validating data
+
+Before loading data that comes from outside (a file, a link, the network), these methods tell if it is valid **without changing the game**. The loading methods (`fromPuzzle`, `fromSnapshot`, `generate`) throw an error that tells what is wrong instead.
+
+<!--@include: ./_generated/members-Futoshiki-validation-of-the-data.md-->
+
+A value must be `null` (empty) or an integer of the game, from 1 to the size here. `0`, a decimal number, `NaN` or a text are refused.
 
 ### Reading the grid
 
@@ -142,6 +153,8 @@ These methods forget the known solution, but they change neither the history nor
 <!--@include: ./_generated/members-Futoshiki-the-values-and-the-notes-of-the-player.md-->
 
 Every move is kept in the history and **emits a `user` event**. Writing the same value twice is not a move: nothing is kept and nothing is emitted.
+
+The notes of a cell are a **bit mask**: the bit `v` is set when the value `v` is noted, and `0` means no note (never `null`). `toggleUserCandidate` adds or removes one value; `setUserCandidates` replaces all the notes of a cell in **one move** (one event, one `undo`), which is what an interface needs to cycle through states without leaving two moves in the history; `getUserCandidates` reads the notes as a list.
 
 ### Validation
 
@@ -204,7 +217,7 @@ stop()
 
 | Event | When | Content |
 |---|---|---|
-| `{type: 'user', source: 'edit'}` | `setUserValue`, `clearUserValue`, `toggleUserCandidate`, `clearUserCandidates`, `clearAllUserCandidates` | `changes` |
+| `{type: 'user', source: 'edit'}` | `setUserValue`, `clearUserValue`, `toggleUserCandidate`, `setUserCandidates`, `clearUserCandidates`, `clearAllUserCandidates` | `changes` |
 | `{type: 'user', source: 'undo' \| 'redo'}` | `undo`, `redo` | `changes` |
 | `{type: 'grid', size}` | `emptyGrid`, `generate`, `parse`, `fromPuzzle`, `fromSnapshot` | the new size; the history is empty |
 
@@ -246,7 +259,7 @@ function play(row: number, col: number, value: number) {
 What the interface has to do:
 
 1. **display**: read `game.grid`, with `game.getCellValue(cell)`;
-2. **enter values**: ignore the cells of the puzzle, call `setUserValue` or `toggleUserCandidate`;
+2. **enter values**: ignore the cells of the puzzle, call `setUserValue`, `toggleUserCandidate` or `setUserCandidates`;
 3. **show the errors**: call `validateUserValues()` (or `checkUserValues()` for a "check" button) and color the cells whose `hasContradiction(cell)` is true;
 4. **undo**: `undo()` and `redo()`, with `canUndo()` and `canRedo()` for the buttons.
 
@@ -256,13 +269,18 @@ What the interface has to do:
 
 <!--@include: ./_generated/fields-FutoshikiConfig.md-->
 
-- **`maxGuesses`** is the most useful option: when it is reached, uniqueness is not proven, so the generator keeps the clue. The puzzle still has exactly one solution, with about as many clues, but the generation is much faster and steadier.
-- **`guesses: false`** gives a puzzle that the logic alone solves.
+- **`maxGuesses`** is the most useful option, from **0 to 20** (20 by default: it is the limit of the game, above it a puzzle is not a game any more, and a larger value is refused with a `RangeError`). When it is reached, uniqueness is not proven, so the generator keeps the clue. The puzzle still has exactly one solution, with about as many clues, but the generation is much faster and steadier.
+- **`maxGuesses: 0`** gives a puzzle that the logic alone solves: no guess at all.
+- A puzzle is **unique within the limit of guesses**: a clue that the generator kept because the proof needed more guesses than the limit may be useless for a solver without any limit. So the puzzle is minimal for the game, not always for `solveFutoshiki` called with no `maxGuesses`.
 - **`clueWeight`** sets the share of values and signs: with the default weights, there are few values and many signs; with `{values: 1, signs: 3}`, many values and few signs. A weight must be a finite number above 0.
-- **`minDifficulty`** is a floor, where `maxGuesses` is a ceiling. The generator rates every puzzle (with no extra search: it is the rating of the last search that proved uniqueness) and makes a new one while the rating is below the level wanted. The number of attempts is limited by **`maxAttempts`** (10 by default): when no attempt reaches the level, the best puzzle is given (the first of the best ones), so **the level is not guaranteed**. With `maxAttempts: 1`, the first puzzle is given. The time is multiplied by the number of attempts that are made: on an 8x8 or a 9x9 without `maxGuesses` (about 2 s for a puzzle), lower `maxAttempts` to 3 or 4.
+- **`minDifficulty`** is a floor, where `maxGuesses` is a ceiling. The generator rates every puzzle (with no extra search: it is the rating of the last search that proved uniqueness) and makes a new one while the rating is below the level wanted. The number of attempts is limited by **`maxAttempts`** (10 by default): when no attempt reaches the level, the best puzzle is given (the first of the best ones), so **the level is not guaranteed**. With `maxAttempts: 1`, the first puzzle is given. The time is multiplied by the number of attempts that are made: on an 8x8 or a 9x9 with a high `maxGuesses` (about 2 s for a puzzle in the measures below, taken before the game was limited to 20 guesses), lower `maxAttempts` to 3 or 4.
 - An option that is given with a value that is not valid is an **error** (`RangeError` for a number out of range, `Error` for a wrong type or a bad weight), and the game is **not changed**. An option that is missing, or `undefined`, takes its default.
 
-The level must be reachable with the other options: from level 2, `guesses` must be on and `maxGuesses` at least the level minus 1. This is not checked: the generator makes its attempts and gives the best puzzle.
+The level must be reachable with the other options: from level 2, `maxGuesses` must be at least the level minus 1. This is not checked: the generator makes its attempts and gives the best puzzle.
+
+To test some options before calling `generate`, use `isValidConfig`:
+
+<!--@include: ./_generated/members-Futoshiki-options-of-the-generator.md-->
 
 ### Presets: `FUTOSHIKI_PRESETS`
 
@@ -294,9 +312,9 @@ Averages on generated grids, **without** `minDifficulty`. The "real" level is th
 
 | Level | Options | 7x7: values + signs | 9x9: values + signs | Real level (9x9) |
 |---|---|---|---|---|
-| Easy | `{guesses: false, subsets: false, clueWeight: {values: 1, signs: 3}}` | 17 + 2 | 30 + 5 | basic logic |
-| Medium | `{guesses: false, subsets: true, clueWeight: {values: 1, signs: 1}}` | 12 + 8 | 21 + 18 | basic logic or subsets |
-| Hard | `{guesses: false, subsets: true, clueWeight: {values: 3, signs: 1}}` | 7 + 15 | 14 + 28 | subsets |
+| Easy | `{maxGuesses: 0, subsets: false, clueWeight: {values: 1, signs: 3}}` | 17 + 2 | 30 + 5 | basic logic |
+| Medium | `{maxGuesses: 0, subsets: true, clueWeight: {values: 1, signs: 1}}` | 12 + 8 | 21 + 18 | basic logic or subsets |
+| Hard | `{maxGuesses: 0, subsets: true, clueWeight: {values: 3, signs: 1}}` | 7 + 15 | 14 + 28 | subsets |
 | Expert | `{maxGuesses: 2, clueWeight: {values: 3, signs: 1}}` | 7 + 16 | 14 + 31 | 0 to 2 guesses, most often 2 |
 
 These measures show why `minDifficulty` exists: without it, the "hard" options give a level-0 puzzle most of the time (15 puzzles out of 20 on a 7x7, 19 out of 20 on a 5x5), and the "expert" options a level-0 puzzle in half of the cases on a 5x5. `maxGuesses` guarantees "at most this number of guesses", not "at least".
@@ -305,14 +323,14 @@ These measures show why `minDifficulty` exists: without it, the "hard" options g
 
 The generation is **synchronous**: it blocks the main thread. Orders of magnitude, in milliseconds:
 
-| Size | `maxGuesses: 2` | no ceiling (average) |
+| Size | `maxGuesses: 2` | before the limit of 20 (average) |
 |---|---|---|
 | 3 to 6 | 1 to 20 | 1 to 30 |
 | 7 | 40 | 130 |
 | 8 | 95 | 1,100 (up to 13,000) |
 | 9 | 180 | 2,000 (up to 5,500) |
 
-With `minDifficulty`, the time is multiplied by the number of attempts that are made. To keep the interface free, use a **low ceiling** (the generation stays under 0.3 s), or generate in a Web Worker (see [Possible improvements](#possible-improvements)). There is no asynchronous version in the library.
+The right column was measured **before** the limit of 20 guesses was added to the game: it is the order of magnitude of a search with no limit, and a search that stops at 20 guesses is not slower. With `minDifficulty`, the time is multiplied by the number of attempts that are made. To keep the interface free, use a **low ceiling** (the generation stays under 0.3 s), or generate in a Web Worker (see [Possible improvements](#possible-improvements)). There is no asynchronous version in the library.
 
 ## Rating the difficulty
 
@@ -332,7 +350,7 @@ The level is the one of the weakest solver that proves the puzzle unique:
 | 2 to 5 | 1, 2, 3 or 4 guesses |
 | 6 | 5 guesses or more (the level never goes above 6) |
 
-`null` when the puzzle does not have exactly one solution. The same rating is given by `solveFutoshiki(puzzle).difficultyRating`, with no second call, and `game.getDifficulty()` reads it without a new search when the solution is already known. The search has no limit of guesses: on a hard 8x8 or 9x9 puzzle, the rating can take a few seconds.
+`null` when the puzzle does not have exactly one solution. The same rating is given by `solveFutoshiki(puzzle).difficultyRating`, with no second call, and `game.getDifficulty()` reads it without a new search when the solution is already known. `rateDifficulty` and `solveFutoshiki` have no limit of guesses: on a hard 8x8 or 9x9 puzzle, the rating can take a few seconds. `game.getDifficulty()` stops at the limit of the game, **20 guesses**, and gives `null` beyond.
 
 The level is the one of the puzzle, not of a player: it depends on the order in which the solver tries the cells, so another solver could count another number of guesses.
 
@@ -359,11 +377,11 @@ const result = solveFutoshiki(game.toPuzzle())
 | Case | Error |
 |---|---|
 | size out of 3 to 9 | `RangeError` |
-| row, column or value out of the limits (`setGiven`, `setUserValue`, `getRow`...) | `RangeError` |
+| row, column or value out of the limits (`setGiven`, `setUserValue`, `setUserCandidates`, `getRow`...): `0`, a decimal number, `NaN`, or `null` in a list of notes | `RangeError` |
 | a sign other than `<`, `>`, `null`; an unknown direction; a sign on the last row or column; an entry on a cell of the puzzle | `Error` |
 | invalid text for `parse` | `Error`, with the line and the column of the text in the message; the game is not changed |
-| invalid `fromPuzzle`, `fromSnapshot` | `Error`, with what is wrong in the message; the game is not changed |
-| invalid option of `generate` (`minDifficulty`, `maxAttempts`, `maxGuesses`, `clueWeight`, wrong type) | `RangeError` for a number out of range, `Error` otherwise; the game is not changed |
+| invalid `fromPuzzle`, `fromSnapshot` | `Error`, with what is wrong in the message (a size out of 3 to 9 is a `RangeError`); the game is not changed. `isValidPuzzle` and `isValidSnapshot` answer `false` instead of throwing |
+| invalid option of `generate` (`minDifficulty`, `maxAttempts`, `maxGuesses` out of 0 to 20, `clueWeight`, wrong type); `isValidConfig` answers `false` instead of throwing | `RangeError` for a number out of range, `Error` otherwise; the game is not changed |
 | `undo` or `redo` with nothing to do, or too many steps | `RangeError` |
 
 ## Possible improvements
@@ -374,7 +392,8 @@ What is missing, or could be done, with the reason when it is known. Nothing her
 
 - **Generation in a Web Worker.** The generation blocks the main thread (up to a few seconds on a 9x9 without a ceiling). A worker would generate in parallel: it receives the size and the options, calls `generate`, and sends back `game.toPuzzle()`, which is plain data; the main thread rebuilds the game with `fromPuzzle`. The messages go through the structured clone algorithm, so the options must be plain data (`Infinity` is fine, a function is not). To cancel, the worker has to be terminated and created again. In VitePress, the worker must be created in the browser only (`onMounted`). The messages of this scheme are already tested by simulation (`tests/futoshiki.worker.test.ts`); the worker itself has not been run in a browser. Not worth it for the sizes 3 to 6 (under 30 ms).
 - **A guaranteed level.** `minDifficulty` is a best effort within `maxAttempts`. Options: an adaptive limit (more attempts on small grids, which are fast), or a time budget (not reproducible with a seeded `Math.random`), or reject a level that cannot be reached on a size.
-- **Check the combination of options.** A level that the other options cannot reach (level 2 or more with `guesses: false`, a level above `maxGuesses + 1`) is accepted: the generator makes all its attempts for nothing.
+- **Check the combination of options.** A level that the other options cannot reach (level 2 or more with `maxGuesses: 0`, a level above `maxGuesses + 1`) is accepted: the generator makes all its attempts for nothing.
+- **A puzzle minimal for a solver without any limit.** The generator keeps a clue when the proof of uniqueness needs more guesses than the limit of the game (20), so a few clues may be useless for `solveFutoshiki` with no `maxGuesses`. A second pass with a larger limit, or an option to lift the limit, could remove them.
 - **Faster generation.** Without a ceiling, an 8x8 or a 9x9 can take several seconds. The search spends 25 to 33 % of its time grouping the cells by mask in the subsets, which is the first thing to optimise.
 - **Re-use the rating of the generator.** After `generate`, `getDifficulty()` searches again; the generator already knows the rating of its puzzle, but only for its own options.
 

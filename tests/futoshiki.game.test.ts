@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {Futoshiki} from "../src/futoshiki/futoshiki"
 import type {FutoshikiSnapshot} from "../src/futoshiki/futoshiki.types"
 
@@ -694,5 +694,86 @@ describe('Futoshiki - fromPuzzle', () => {
             expect(() => new Futoshiki().fromPuzzle(impossible)).not.toThrow()
             expect(new Futoshiki().fromPuzzle(impossible).hasUniqueSolution()).toBe(false)
         })
+    })
+})
+
+describe('Futoshiki - setUserCandidates', () => {
+    // The cell (2,1) is empty, the cell (0,0) is a given of the puzzle.
+
+    test('writes exactly these notes, as a mask where the bit v is the value v', () => {
+        const f = partial()
+
+        expect(f.setUserCandidates(2, 1, [1, 3]).grid[2][1].userCandidates).toBe(0b1010)
+        expect(f.getUserCandidates(2, 1)).toEqual([1, 3])
+    })
+
+    test('replaces the previous notes, it does not toggle them', () => {
+        const f = partial().setUserCandidates(2, 1, [1, 2, 3])
+
+        f.setUserCandidates(2, 1, [2])
+
+        expect(f.getUserCandidates(2, 1)).toEqual([2])
+    })
+
+    test('the order and the repeated values do not matter', () => {
+        const f = partial().setUserCandidates(2, 1, [3, 1, 3, 1])
+
+        expect(f.getUserCandidates(2, 1)).toEqual([1, 3])
+    })
+
+    test('an empty list removes the notes', () => {
+        const f = partial().setUserCandidates(2, 1, [1, 2])
+
+        f.setUserCandidates(2, 1, [])
+
+        expect(f.grid[2][1].userCandidates).toBe(0)
+    })
+
+    test('one call is one move of the history, and one event', () => {
+        const f = partial().setUserCandidates(2, 1, [1])
+        const listener = vi.fn()
+        f.onChange(listener)
+
+        f.setUserCandidates(2, 1, [2, 3])
+
+        expect(listener).toHaveBeenCalledTimes(1)
+        expect(listener.mock.calls[0][0].changes).toEqual([
+            {row: 2, col: 1, kind: 'candidate', prevValue: 0b10, nextValue: 0b1100}
+        ])
+
+        f.undo()
+        expect(f.getUserCandidates(2, 1)).toEqual([1])
+    })
+
+    test('the same notes again are not a move', () => {
+        const f = partial().setUserCandidates(2, 1, [1])
+        const listener = vi.fn()
+        f.onChange(listener)
+
+        f.setUserCandidates(2, 1, [1])
+
+        expect(listener).not.toHaveBeenCalled()
+    })
+
+    test.each([0, 4, -1, 1.5])('refuses the value %s (the values go from 1 to the size), and keeps the notes', (value) => {
+        const f = partial().setUserCandidates(2, 1, [1])
+
+        expect(() => f.setUserCandidates(2, 1, [2, value])).toThrow(RangeError)
+        expect(f.getUserCandidates(2, 1)).toEqual([1])
+    })
+
+    test('refuses null in the list: an empty note is the empty list', () => {
+        const f = partial()
+
+        expect(() => f.setUserCandidates(2, 1, [null as unknown as number])).toThrow(RangeError)
+        expect(f.grid[2][1].userCandidates).toBe(0)
+    })
+
+    test('refuses a cell of the puzzle, and bad coordinates', () => {
+        const f = partial()
+
+        expect(() => f.setUserCandidates(0, 0, [1])).toThrow()
+        expect(() => f.setUserCandidates(3, 0, [1])).toThrow(RangeError)
+        expect(f.grid[0][0].userCandidates).toBe(0)
     })
 })

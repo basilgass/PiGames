@@ -31,101 +31,15 @@ import {GameFacade} from "../pigame.facade"
  * `grid` event of `onChange`.
  */
 export class Futoshiki extends GameFacade<FutoshikiSpec> {
+
 	/** The smallest size of a grid. */
 	_minSize = 3
 	/** The greatest size of a grid. */
 	_maxSize = 9
 
-	/**
-	 * Checks the data of a puzzle: the size, the dimensions of the three arrays, the displayed values (0 to the
-	 * size), and the signs (`<`, `>` or `null`, and none on the last column for the right ones, nor on the last
-	 * row for the bottom ones). A puzzle with no solution is a valid puzzle.
-	 *
-	 * @param puzzle - the puzzle
-	 * @returns true when the puzzle is valid, or a text that says what is wrong (it never throws)
-	 */
-	protected override _validateExtraPuzzle(puzzle: FutoshikiPuzzle) {
-		const size = puzzle.size
-
-		if (!puzzle.inequalities?.right || !puzzle.inequalities?.bottom)
-			throw new Error('Puzzle inequalities are missing')
-
-		if (!isGridSquare(puzzle.inequalities.right, size)) throw new Error('Puzzle right inequalities must be a square grid')
-		if (!isGridSquare(puzzle.inequalities.bottom, size)) throw new Error('Puzzle bottom inequalities must be a square grid')
-
-		forEach2D(puzzle.inequalities.bottom, (inequality, row) => {
-			if (inequality === null) return
-
-			// Means there is a sign (not null) in the last row or column
-			if (row === size - 1) throw new Error('No inequalities in the last row')
-
-			if (inequality !== '<' && inequality !== '>') {
-				throw new Error('Some (bottom) inequalities are incorrect')
-			}
-		})
-
-		forEach2D(puzzle.inequalities.right, (inequality, _, col) => {
-			if (inequality === null) return
-
-			// Means there is a sign (not null) in the last row or column
-			if (col === size - 1) throw new Error('No inequalities in the last column')
-
-			if (inequality !== '<' && inequality !== '>') {
-				throw new Error('Some (right) inequalities are incorrect')
-			}
-		})
-	}
-
-	protected override _extraPuzzle(): {
-		inequalities: { right: FutoshikiInequalityType[][], bottom: FutoshikiInequalityType[][] }
-	} {
-		return {
-			inequalities: {
-				right: map2D(this._cells, cell => cell.right),
-				bottom: map2D(this._cells, cell => cell.bottom),
-			}
-		}
-	}
-
-	/**
-	 * Writes the puzzle as a text, in the format read by `parse`: the displayed values and the signs.
-	 * The values and the notes of the player are never written.
-	 *
-	 * @returns 2n-1 lines of 2n-1 characters; `parse(share())` gives back the same puzzle
-	 * (`parse` pads the lines, so the trailing spaces may be lost on the way)
-	 */
-	protected override _toShare(): string {
-		const output: string[] = []
-		for (let row = 0; row < this._size; row++) {
-			const evenLine: string[] = [] // values and < >
-			const oddLine: string[] = [] // only ^ or v or empty
-
-			for (let col = 0; col < this._size; col++) {
-				const cell = this._cells[row][col]
-				const value = cell.given
-				const right = cell.right === null ? ' ' : cell.right
-				const bottom = cell.bottom === null
-					? ' '
-					: cell.bottom === '>' ? 'v' : '^'
-
-				evenLine.push(value === null ? '_' : value.toString())
-				oddLine.push(bottom)
-
-				// skip the last column
-				if (col < this._size - 1) {
-					evenLine.push(right)
-					oddLine.push(' ')
-				}
-			}
-
-			output.push(evenLine.join(''))
-
-			// Skip the last line
-			if (row < this._size - 1) output.push(oddLine.join(''))
-		}
-
-		return output.join('\n')
-	}
+	// ---------------------------------------------------------------------------
+	// Reading the grid
+	// ---------------------------------------------------------------------------
 
 	/**
 	 * Gets the sign on one side of a cell, whichever cell stores it: the sign on the left of a cell is
@@ -156,6 +70,10 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 		throw new Error('Direction must be "top", "bottom", "left" or "right".')
 	}
+
+	// ---------------------------------------------------------------------------
+	// Editing the puzzle
+	// ---------------------------------------------------------------------------
 
 	/**
 	 * Sets the inequality sign between a cell and its right or bottom neighbour.
@@ -195,6 +113,7 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 	// ---------------------------------------------------------------------------
 	// Validation
 	// ---------------------------------------------------------------------------
+
 	/**
 	 * Validates the values given by the player: the contradictions of every cell are reset, then
 	 * flagged again (same value in a row or a column, inequality sign not respected).
@@ -281,10 +200,10 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 	}
 
 	// ---------------------------------------------------------------------------
-	// The solution and the hints
+	// The rules of the game (hooks of GameFacade): the cells and the data
 	// ---------------------------------------------------------------------------
 
-
+	/** Hook: an empty cell, with no sign and no contradiction. */
 	protected override _createCell(row: number, col: number): FutoshikiCell {
 		return {
 			row, col, given: null,
@@ -302,14 +221,116 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 		}
 	}
 
-	protected override _solveGame(puzzle: FutoshikiPuzzle, config: Partial<FutoshikiConfig>): SolverResult<FutoshikiDeductionTechnique> {
-		return solveFutoshiki(puzzle, config)
+	/** Hook: a value of Futoshiki is an integer from 1 to the size of the grid. */
+	protected override _validatePuzzleValue(value: number, size: number): boolean {
+		return value >= 1 && value <= size
 	}
 
-	protected override _generatePuzzle(config: FutoshikiConfig): FutoshikiPuzzle {
-		return generateFutoshikiPuzzle(this, config)
+	/**
+	 * Checks the data of a puzzle: the size, the dimensions of the three arrays, the displayed values (0 to the
+	 * size), and the signs (`<`, `>` or `null`, and none on the last column for the right ones, nor on the last
+	 * row for the bottom ones). A puzzle with no solution is a valid puzzle.
+	 *
+	 * @param puzzle - the puzzle
+	 * @returns true when the puzzle is valid, or a text that says what is wrong (it never throws)
+	 */
+	protected override _validateExtraPuzzle(puzzle: FutoshikiPuzzle) {
+		const size = puzzle.size
+
+		if (!puzzle.inequalities?.right || !puzzle.inequalities?.bottom)
+			throw new Error('Puzzle inequalities are missing')
+
+		if (!isGridSquare(puzzle.inequalities.right, size)) throw new Error('Puzzle right inequalities must be a square grid')
+		if (!isGridSquare(puzzle.inequalities.bottom, size)) throw new Error('Puzzle bottom inequalities must be a square grid')
+
+		forEach2D(puzzle.inequalities.bottom, (inequality, row) => {
+			if (inequality === null) return
+
+			// Means there is a sign (not null) in the last row or column
+			if (row === size - 1) throw new Error('No inequalities in the last row')
+
+			if (inequality !== '<' && inequality !== '>') {
+				throw new Error('Some (bottom) inequalities are incorrect')
+			}
+		})
+
+		forEach2D(puzzle.inequalities.right, (inequality, _, col) => {
+			if (inequality === null) return
+
+			// Means there is a sign (not null) in the last row or column
+			if (col === size - 1) throw new Error('No inequalities in the last column')
+
+			if (inequality !== '<' && inequality !== '>') {
+				throw new Error('Some (right) inequalities are incorrect')
+			}
+		})
 	}
 
+	/** Hook: the signs of the puzzle, with the signs on the right and below every cell. */
+	protected override _extraPuzzle(): {
+		inequalities: { right: FutoshikiInequalityType[][], bottom: FutoshikiInequalityType[][] }
+	} {
+		return {
+			inequalities: {
+				right: map2D(this._cells, cell => cell.right),
+				bottom: map2D(this._cells, cell => cell.bottom),
+			}
+		}
+	}
+
+	/** Hook: writes the signs of the puzzle in the cells. */
+	protected override _loadExtraPuzzle(puzzle: FutoshikiSpec["puzzle"]) {
+		forEach2D(this._cells, (cell, row, col) => {
+			cell.right = puzzle.inequalities.right[row][col]
+			cell.bottom = puzzle.inequalities.bottom[row][col]
+		})
+	}
+
+	/**
+	 * Hook: checks the options of Futoshiki (`subsets`, `clueWeight`) and gives them with their default values.
+	 *
+	 * @param config - the options given by the caller
+	 * @returns the options of the game, complete
+	 * @throws Error if `subsets` is not a boolean, or if a weight is not a finite number above 0
+	 */
+	protected override _validateExtraConfig(config: Partial<FutoshikiConfig>): Partial<FutoshikiConfig> {
+		const cfg: Partial<FutoshikiConfig> = {
+			subsets: true,
+		}
+
+		if (config.subsets !== undefined) {
+			if (typeof config.subsets === 'boolean') cfg.subsets = config.subsets
+			else throw new Error('config.subsets must be a boolean')
+		}
+
+		const clueWeight = {values: 3, signs: 1}
+		if (config.clueWeight) {
+			if (config.clueWeight.values !== undefined) {
+				if (Number.isFinite(config.clueWeight.values) && config.clueWeight.values > 0) clueWeight.values = config.clueWeight.values
+				else throw new Error(`The weight ( ${config.clueWeight.values} ) is not valid`)
+			}
+
+			if (config.clueWeight.signs !== undefined) {
+				if (Number.isFinite(config.clueWeight.signs) && config.clueWeight.signs > 0) clueWeight.signs = config.clueWeight.signs
+				else throw new Error(`The weight ( ${config.clueWeight.signs} ) is not valid`)
+			}
+		}
+		return {...cfg, clueWeight}
+	}
+
+	// ---------------------------------------------------------------------------
+	// The rules of the game (hooks of GameFacade): text, solver and generator
+	// ---------------------------------------------------------------------------
+
+	/**
+	 * Hook: reads the text of `parse` (see the format in the documentation of the game) and builds the puzzle. The game is
+	 * not changed.
+	 *
+	 * @param text - the text, 2n-1 lines of 2n-1 characters
+	 * @returns the puzzle
+	 * @throws Error if the text is not valid; the message gives the line and the column (starting at 1), and `cause` the
+	 * original error
+	 */
 	protected override _parseText(text: string): FutoshikiPuzzle {
 
 		const lines = text.split(/\r?\n/)
@@ -379,40 +400,53 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 		return {size, givens, inequalities: {right, bottom}}
 	}
 
-	protected override _validatePuzzleValue(value: number, size: number): boolean {
-		return value >= 1 && value <= size
-	}
+	/**
+	 * Writes the puzzle as a text, in the format read by `parse`: the displayed values and the signs.
+	 * The values and the notes of the player are never written.
+	 *
+	 * @returns 2n-1 lines of 2n-1 characters; `parse(share())` gives back the same puzzle
+	 * (`parse` pads the lines, so the trailing spaces may be lost on the way)
+	 */
+	protected override _toShare(): string {
+		const output: string[] = []
+		for (let row = 0; row < this._size; row++) {
+			const evenLine: string[] = [] // values and < >
+			const oddLine: string[] = [] // only ^ or v or empty
 
-	protected override _validateExtraConfig(config: Partial<FutoshikiConfig>): Partial<FutoshikiConfig> {
-		const cfg: Partial<FutoshikiConfig> = {
-			subsets: true,
-		}
+			for (let col = 0; col < this._size; col++) {
+				const cell = this._cells[row][col]
+				const value = cell.given
+				const right = cell.right === null ? ' ' : cell.right
+				const bottom = cell.bottom === null
+					? ' '
+					: cell.bottom === '>' ? 'v' : '^'
 
-		if (config.subsets !== undefined) {
-			if (typeof config.subsets === 'boolean') cfg.subsets = config.subsets
-			else throw new Error('config.subsets must be a boolean')
-		}
+				evenLine.push(value === null ? '_' : value.toString())
+				oddLine.push(bottom)
 
-		const clueWeight = {values: 3, signs: 1}
-		if (config.clueWeight) {
-			if (config.clueWeight.values !== undefined) {
-				if (Number.isFinite(config.clueWeight.values) && config.clueWeight.values > 0) clueWeight.values = config.clueWeight.values
-				else throw new Error(`The weight ( ${config.clueWeight.values} ) is not valid`)
+				// skip the last column
+				if (col < this._size - 1) {
+					evenLine.push(right)
+					oddLine.push(' ')
+				}
 			}
 
-			if (config.clueWeight.signs !== undefined) {
-				if (Number.isFinite(config.clueWeight.signs) && config.clueWeight.signs > 0) clueWeight.signs = config.clueWeight.signs
-				else throw new Error(`The weight ( ${config.clueWeight.signs} ) is not valid`)
-			}
+			output.push(evenLine.join(''))
+
+			// Skip the last line
+			if (row < this._size - 1) output.push(oddLine.join(''))
 		}
-		return {...cfg, clueWeight}
+
+		return output.join('\n')
 	}
 
-	protected override _loadExtraPuzzle(puzzle: FutoshikiSpec["puzzle"]) {
-		forEach2D(this._cells, (cell, row, col) => {
-			cell.right = puzzle.inequalities.right[row][col]
-			cell.bottom = puzzle.inequalities.bottom[row][col]
-		})
+	/** Hook: the solver of Futoshiki. */
+	protected override _solveGame(puzzle: FutoshikiPuzzle, config: Partial<FutoshikiConfig>): SolverResult<FutoshikiDeductionTechnique> {
+		return solveFutoshiki(puzzle, config)
 	}
 
+	/** Hook: the generator of Futoshiki. */
+	protected override _generatePuzzle(config: FutoshikiConfig): FutoshikiPuzzle {
+		return generateFutoshikiPuzzle(this, config)
+	}
 }

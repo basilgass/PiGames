@@ -5,11 +5,13 @@
  *
  * Fragments (everything comes from the types and the JSDoc of `src/index.ts`, nothing is written by hand):
  *  - `members-Futoshiki-<section>.md`: the public members of the `Futoshiki` class, one file for each section of the
- *    class (a section is announced in `futoshiki.ts` by a banner comment `// ---- / // Title / // ----`);
+ *    class (a section is announced in `futoshiki.ts` or in the base class `pigame.facade.ts` by a banner comment
+ *    `// ---- / // Title / // ----`; sections with the same title are merged);
  *  - `fields-<Name>.md`: the fields of an exported interface (type, default, description);
  *  - `type-<Name>.md`: the definition of an exported type alias;
- *  - `functions.md`: the exported functions (`solveFutoshiki`, `rateDifficulty`);
- *  - `presets.md`: the options of each preset of `FUTOSHIKI_PRESETS`.
+ *  - `functions.md` and `functions-Takuzu.md`: the exported functions of each game (`solveFutoshiki`, `rateDifficulty`,
+ *    `solveTakuzu`);
+ *  - `presets.md` and `presets-Takuzu.md`: the options of each preset of `FUTOSHIKI_PRESETS` and `TAKUZU_PRESETS`.
  *
  * A member without a JSDoc description is not listed: the coverage is printed instead, so that the gaps show up in the
  * console and not as empty rows in the site.
@@ -153,11 +155,18 @@ function classFragments(name) {
     const members = [
         ...checker.getPropertiesOfType(staticType).filter(s => s.name !== 'prototype' && keep(s)).map(s => memberOf(s, true)),
         ...checker.getPropertiesOfType(instanceType).filter(keep).map(s => memberOf(s, false)),
-    ].sort((a, b) => a.position - b.position)
+    ].sort((a, b) => {
+        // The members inherited from a base class (GameFacade) come first, then the ones of the class itself.
+        const rank = member => member.sourceFile === declaration.getSourceFile() ? 1 : 0
+        return rank(a) - rank(b) || a.position - b.position
+    })
 
-    const banners = bannersOf(declaration.getSourceFile())
+    // A member belongs to the section announced by the banner above it, in the file where it is written:
+    // the sections of the base class and the ones of the class are merged by title.
+    const bannersByFile = new Map()
     const sectionOf = member => {
-        const before = banners.filter(b => b.index < member.position)
+        if (!bannersByFile.has(member.sourceFile)) bannersByFile.set(member.sourceFile, bannersOf(member.sourceFile))
+        const before = bannersByFile.get(member.sourceFile).filter(b => b.index < member.position)
         return before.length > 0 ? before[before.length - 1].title : 'Other'
     }
 
@@ -195,6 +204,7 @@ function classFragments(name) {
 }
 
 const sectionTitles = classFragments('Futoshiki')
+classFragments('Takuzu')
 
 // ── interfaces and type aliases ──────────────────────────────────────────────
 
@@ -257,13 +267,19 @@ for (const [name, symbol] of exported) {
     else if (ts.isTypeAliasDeclaration(d)) typeAliasFragment(name)
 }
 
-// ── functions ────────────────────────────────────────────────────────────────
+// ── the games: functions and presets ─────────────────────────────────────────
 
-{
+/** What each game documents besides its class: the folder of its sources, its presets and the names of its fragments. */
+const GAMES = [
+    {name: 'Futoshiki', folder: '/futoshiki/', presets: 'FUTOSHIKI_PRESETS', functionsFile: 'functions.md', presetsFile: 'presets.md'},
+    {name: 'Takuzu', folder: '/takuzu/', presets: 'TAKUZU_PRESETS', functionsFile: 'functions-Takuzu.md', presetsFile: 'presets-Takuzu.md'},
+]
+
+for (const game of GAMES) {
     const rows = []
     for (const [name, symbol] of exported) {
         const d = symbol.declarations?.[0]
-        if (!d || !ts.isFunctionDeclaration(d) || !d.getSourceFile().fileName.includes('/futoshiki/')) continue
+        if (!d || !ts.isFunctionDeclaration(d) || !d.getSourceFile().fileName.includes(game.folder)) continue
         const signature = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, d), ts.SignatureKind.Call)[0]
         const text = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim()
         const {throws} = tagsOf(symbol)
@@ -275,18 +291,13 @@ for (const [name, symbol] of exported) {
         const throwsText = throws.length ? ` Throws: ${throws.map(cell).join('; ')}` : ''
         rows.push(`| ${code(name + checker.signatureToString(signature, d, NO_TRUNCATION))} | ${cell(text)}${throwsText} |`)
     }
-    files.set('functions.md', wrap(['| Function | Description |', '| --- | --- |', ...rows]))
-}
+    files.set(game.functionsFile, wrap(['| Function | Description |', '| --- | --- |', ...rows]))
 
-// ── the presets ──────────────────────────────────────────────────────────────
-
-{
-    const symbol = exported.get('FUTOSHIKI_PRESETS')
-    const literal = symbol.declarations[0].initializer
-    const rows = literal.properties
+    const presets = exported.get(game.presets).declarations[0].initializer
+    const presetRows = presets.properties
         .filter(ts.isPropertyAssignment)
         .map(p => `| ${code(p.name.getText())} | ${code(p.initializer.getText())} |`)
-    files.set('presets.md', wrap(['| Preset | Options |', '| --- | --- |', ...rows]))
+    files.set(game.presetsFile, wrap(['| Preset | Options |', '| --- | --- |', ...presetRows]))
 }
 
 // ── write ────────────────────────────────────────────────────────────────────

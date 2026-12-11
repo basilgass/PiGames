@@ -2,13 +2,15 @@
  * Bit masks used as sets of values.
  *
  * A mask is a number in which the bit number `v` is set when the value `v` belongs to the set.
- * The bit 0 is never used: values start at 1, exactly like in `fillGrid`.
+ * The games of the library use the values 1 to n (Futoshiki, like in `fillGrid`) or the values 0 and 1 (Takuzu), so
+ * the bit 0 can be used: it is the value 0. The functions that take a `size` (`full`, `above`, `complement`) work
+ * on the values 1 to `size`.
  *
  *     value :    4 3 2 1 0
  *     {1, 3} :   0 1 0 1 0    = 0b01010 = 10
  *
  * Rules shared by every function of this file:
- * - a value is an integer from 1 to 30 (a 32 bits number must stay positive, so the bit 31 is never used);
+ * - a value is an integer from 0 to 30 (a 32 bits number must stay positive, so the bit 31 is never used);
  * - a mask is a positive integer, and 0 is the empty set;
  * - the functions never modify their parameters, they return a new number;
  * - the functions do not validate their parameters (`validMask` is the one that checks a mask).
@@ -86,10 +88,13 @@ function isSingle(mask: number): boolean {
 
 /**
  * The smallest value of the set, or 0 when the set is empty.
+ * Because the value 0 can be in a set too (Takuzu), 0 does not tell an empty set from the set `{0}`: test the mask
+ * itself (`mask === 0`) when the difference matters.
  *
  * lowest(0b11000) = 3
  * lowest(0b1010)  = 1
- * lowest(0)       = 0
+ * lowest(0b1)     = 0   (the set {0})
+ * lowest(0)       = 0   (the empty set)
  */
 function lowest(mask: number): number {
     if (mask === 0) return 0
@@ -98,7 +103,7 @@ function lowest(mask: number): number {
 }
 
 /**
- * The greatest value of the set, or 0 when the set is empty.
+ * The greatest value of the set, or 0 when the set is empty (the same remark as `lowest` for the set `{0}`).
  *
  * highest(0b11000) = 4
  * highest(0b1010)  = 3
@@ -236,25 +241,41 @@ function difference(a: number, b: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * Is `mask` a valid set of values for a grid of `size`? The only function of this file that checks its parameter.
+ * Is `mask` a valid set of values for a game? The only function of this file that checks its parameter.
  *
- * A valid mask is a number from 0 to `full(size)`, whose bit 0 is not set. It cannot hold a value above `size`,
- * and a number that is not an integer (`2.5`), `NaN` or `Infinity` is refused.
+ * A valid mask is an integer from 0 to 2^31 - 1 (so the bit 31 is never set), and every value that it holds is
+ * accepted by `isValid`. The values that a game accepts depend on the game (1 to the size for Futoshiki, 0 and 1
+ * for Takuzu), so the game gives its own rule. `isValid` is not called for the empty set.
  *
- * validMask(0, 3)      = true
- * validMask(0b1010, 3) = true
- * validMask(0b1110, 3) = true
- * validMask(0b1, 3)    = false   (the bit 0 is set)
- * validMask(0b10000, 3) = false  (the value 4 is above the size)
+ * validMask(0, () => false)                  = true
+ * validMask(0b1010, v => v >= 1 && v <= 3)   = true
+ * validMask(0b1, v => v >= 1 && v <= 3)      = false   (the value 0 is not accepted)
+ * validMask(0b10000, v => v >= 1 && v <= 3)  = false   (the value 4 is not accepted)
+ * validMask(0b11, v => v === 0 || v === 1)   = true
+ * validMask(2.5, () => true)                 = false   (not an integer)
+ *
+ * @param mask - the number to check
+ * @param isValid - tells if a value belongs to the game
+ * @returns true if `mask` is a set of valid values
  */
 function validMask(mask: number, isValid: (value: number)=>boolean): boolean {
-    // Mask is null or positive (mask >= 0)
-    // Mask is less than full(size)
-    // Mask is even, because the 0 bit is not used.
+    // A mask is an integer, not negative, and below 2^31: the bit 31 would make it negative.
+    // Then every value of the set must belong to the game.
     return Number.isInteger(mask) && mask >= 0 && mask <= 0x7fffffff
         && values(mask).every(value=> isValid(value))
 }
 
+/**
+ * The set that holds every value of the list. The order and the repeated values do not matter.
+ *
+ * fromValues([])        = 0
+ * fromValues([1, 3])    = 0b1010
+ * fromValues([3, 1, 3]) = 0b1010
+ * fromValues([0, 1])    = 0b11
+ *
+ * @param values - the values, each one from 0 to 30
+ * @returns the mask
+ */
 function fromValues(values: number[]): number {
     let mask = 0
     values.forEach(v=>mask = add(mask, v))

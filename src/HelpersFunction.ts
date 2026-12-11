@@ -12,6 +12,12 @@
 // 	return shuffleArray(arr).slice(0, number);
 // }
 //
+/**
+ * Gives one item of a list, chosen at random.
+ *
+ * @param arr - the list
+ * @returns an item, or `null` when the list is empty
+ */
 export function randomItem(arr: any[]): any {
     if (arr.length === 0) return null
 
@@ -19,6 +25,12 @@ export function randomItem(arr: any[]): any {
 }
 
 
+/**
+ * Gives the items of a list in a random order (Fisher-Yates algorithm). The list is not changed: the result is a copy.
+ *
+ * @param arr - the list
+ * @returns a new list, shuffled
+ */
 export function shuffleArray<T>(arr: T[]): T[] {
 
     // The Fisher-Yates algorithm
@@ -34,6 +46,15 @@ export function shuffleArray<T>(arr: T[]): T[] {
     return shuffleArray
 }
 
+/**
+ * Gives the items of a list in a random order, where a higher weight puts an item earlier more often (an item of
+ * weight 3 comes before an item of weight 1 about three times out of four). The list is not changed.
+ *
+ * @param arr - the list
+ * @param weight - gives the weight of an item: a finite number above 0
+ * @returns a new list, sorted by weighted chance
+ * @throws Error if a weight is not a finite number above 0
+ */
 export function shuffleWeighted<T>(arr: T[], weight: (item: T) => number): T[] {
     const decorated = arr.map(value => {
         const w = weight(value)
