@@ -1,8 +1,8 @@
 <script setup lang="ts">
 
-import type {TakuzuCell} from "../../../src/takuzu/Takuzu.types"
 import {computed} from "vue"
-import {bits} from "../../../src/bits"
+import {bits} from "../../../src/helpers/bits"
+import type {TakuzuCell} from "../../../src"
 
 const props = defineProps<{
 	size: number,

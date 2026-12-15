@@ -9,14 +9,14 @@
 // Helpers
 // ---------------------------------------------------------------------------
 
-export * from "./HelpersFunction"
+export * from "./helpers/HelpersFunction"
 
 // ---------------------------------------------------------------------------
 // The base of the games
 // ---------------------------------------------------------------------------
 
 /** The base class of the games: the state, the history, the events, the snapshots, the validation and the hints. */
-export {GameFacade} from "./pigame.facade"
+export {GameFacade} from "./core/pigame.facade"
 
 /** The types that a game gives to `GameFacade`, to write a new game. */
 export type {
@@ -27,31 +27,31 @@ export type {
     GameSnapshotBase,
     GameSpec,
     SolverConfig,
-} from "./types/game.types"
+} from "./core/types/game.types"
 
 /** The types shared by the games: the coordinates, the sides of a cell, and the events of the history. */
-export type {CellDirection, Difficulty, RowCol} from "./types/game.types"
-export type {HintKind, HintType, SolverDeduction, SolverResult} from "./types/solver.types"
+export type {CellDirection, Difficulty, RowCol} from "./core/types/game.types"
+export type {HintKind, HintType, SolverDeduction, SolverResult} from "./core/types/solver.types"
 export type {
     PuzzleEvent,
     PuzzleGridEvent,
     PuzzleListener,
     PuzzleUserEvent,
     RecordItem
-} from "./types/history.types"
+} from "./core/types/history.types"
 
 // ---------------------------------------------------------------------------
 // Futoshiki
 // ---------------------------------------------------------------------------
 
 /** The game: the only class that an interface needs. */
-export {Futoshiki} from "./futoshiki/futoshiki"
+export {Futoshiki} from "./games/futoshiki/futoshiki"
 
 /** The presets of difficulty for `Futoshiki.generate`, and the type of their names. */
-export {FUTOSHIKI_PRESETS} from "./futoshiki/futoshiki.generator"
+export {FUTOSHIKI_PRESETS} from "./games/futoshiki/futoshiki.generator"
 
-/** The solver, for the code that needs to solve or to rate a puzzle without a game. */
-export {rateDifficulty, solveFutoshiki} from "./futoshiki/futoshiki.solver"
+/** The solver, for the code that needs to solve or to rate a puzzle without a game (`solveFutoshiki(puzzle).difficultyRating`). */
+export {solveFutoshiki} from "./games/futoshiki/futoshiki.solver"
 
 /** The types of the data that the game gives and receives. */
 export type {
@@ -62,20 +62,20 @@ export type {
     FutoshikiPuzzle,
     FutoshikiSnapshot,
     FutoshikiSpec,
-} from "./futoshiki/futoshiki.types"
+} from "./games/futoshiki/futoshiki.types"
 
 // ---------------------------------------------------------------------------
 // Takuzu
 // ---------------------------------------------------------------------------
 
 /** The game: the only class that an interface needs. */
-export {Takuzu} from "./takuzu/Takuzu"
+export {Takuzu} from "./games/takuzu/takuzu"
 
 /** The presets of difficulty for `Takuzu.generate`. */
-export {TAKUZU_PRESETS} from "./takuzu/Takuzu.generator"
+export {TAKUZU_PRESETS} from "./games/takuzu/takuzu.generator"
 
 /** The solver, for the code that needs to solve a puzzle without a game. */
-export {solveTakuzu} from "./takuzu/Takuzu.solver"
+export {solveTakuzu} from "./games/takuzu/takuzu.solver"
 
 /** The types of the data that the game gives and receives. */
 export type {
@@ -85,4 +85,4 @@ export type {
     TakuzuPuzzle,
     TakuzuSnapshot,
     TakuzuSpec,
-} from "./takuzu/Takuzu.types"
+} from "./games/takuzu/takuzu.types"

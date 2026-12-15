@@ -20,7 +20,7 @@ export interface SolverResult<DeductionsNamesType> {
 	unique: boolean,
 	/**
 	 * - several solutions: the ambiguous cells of the first grid that needed a guess
-	 * - no solution: the cell where the contradiction was found (its `value` is a mask of 0 for Futoshiki, `null` for Takuzu)
+	 * - no solution: the cell where the contradiction was found (its `value` is a mask of 0: no value is possible)
 	 * - otherwise: empty
 	 */
 	ambiguousCells: RowColValue[],
@@ -44,10 +44,10 @@ export interface SolverResult<DeductionsNamesType> {
 	 */
 	guesses: number
 	/**
-	 * The level of the puzzle, from 0 to 6, given by the same search (see `rateDifficulty`):
-	 * - 0: the basic logic is enough (singles, inequalities, hidden singles)
-	 * - 1: the logic needs the subsets
-	 * - 2 to 6: the search needs 1, 2, 3, 4, then 5 or more guesses
+	 * The level of the puzzle, given by the same search, with the default options and no limit of guesses:
+	 * - Futoshiki, from 0 to 6: 0 when the basic logic is enough (singles, inequalities, hidden singles), 1 when
+	 * the logic needs the subsets, then 2 to 6 for 1, 2, 3, 4, then 5 or more guesses
+	 * - Takuzu, from 0 to 5: 0 without a guess, then 1 to 5 for 1, 2, 3, 4, then 5 or more guesses
 	 *
 	 * `null` when the puzzle is not proven unique (several solutions, none, or a search stopped early).
 	 * The level is the one of the search that was made: it follows the options. Without `subsets`, a puzzle that
@@ -57,15 +57,18 @@ export interface SolverResult<DeductionsNamesType> {
 }
 
 /** The state of a grid after the logic has been applied as far as it goes. */
-interface GridValidation {
+export interface GridSolveState {
 	/**
-	 * - `resolved`: every cell has a single value and every sign is respected
+	 * - `resolved`: every cell has a single value and every rule is respected
 	 * - `ambiguous`: stuck, a guess is needed
 	 * - `contradiction`: the grid cannot be solved
 	 * - `unresolved`: stuck, and guesses are disabled
 	 */
 	result: 'resolved' | 'ambiguous' | 'contradiction' | 'unresolved',
-	/** The ambiguous cells (`ambiguous`), or the cell of the contradiction with a mask of 0 (`contradiction`). */
+	/**
+	 * The ambiguous cells (`ambiguous`), with their mask of candidates, or the cell of the contradiction
+	 * (`contradiction`), with a mask of 0.
+	 */
 	cause: RowColValue[]
 }
 
@@ -83,4 +86,29 @@ export interface HintType<T> {
 	value: number,
 	/** `wrong` for a wrong value of the player, otherwise the technique of the logic that finds the value. */
 	kind: HintKind<T>
+}
+
+/** One technique of the logic of a game, as the search runs it. */
+export interface SolveStep<Technique> {
+	/** The name of the technique, recorded with the cells that it finds. */
+	technique: Technique,
+	/**
+	 * Applies the technique to the whole grid.
+	 *
+	 * @returns true if something changed in the grid
+	 * @throws UnsolvableError if the grid has a contradiction
+	 */
+	run: () => boolean
+}
+
+/**
+ * A group of techniques of the logic of a game. The search tries the steps of a level in order, and starts again
+ * from the first step after every change. When no step of a level changes anything, the grid is checked (it can be
+ * resolved) before the next level.
+ */
+export interface SolveLevel<Technique, Config> {
+	/** The name of an option of the game: the level is only used when this option is on. Always used when missing. */
+	enabledBy?: keyof Config,
+	/** The techniques of the level, in the order that they are tried. */
+	steps: SolveStep<Technique>[]
 }

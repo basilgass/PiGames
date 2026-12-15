@@ -1,6 +1,6 @@
 import {describe, expect, test, vi} from 'vitest'
-import {Takuzu} from "../src/takuzu/Takuzu"
-import type {TakuzuPuzzle, TakuzuSnapshot} from "../src/takuzu/Takuzu.types"
+import {Takuzu} from "../src/games/takuzu/takuzu"
+import type {TakuzuPuzzle, TakuzuSnapshot} from "../src/games/takuzu/takuzu.types"
 
 // Texts are built from arrays of lines: trailing spaces are not preserved by every editor.
 const text = (...lines: string[]) => lines.join('\n')

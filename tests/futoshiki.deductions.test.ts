@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
-import type {FutoshikiConfig, FutoshikiPuzzle} from "../src/futoshiki/futoshiki.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
+import type {FutoshikiConfig, FutoshikiPuzzle} from "../src/games/futoshiki/futoshiki.types"
 import {emptyPuzzle, puzzleOf} from "./helpers/puzzleBuilder"
 
 /**

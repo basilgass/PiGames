@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {shuffleWeighted} from "../src/HelpersFunction"
+import {shuffleWeighted} from "../src/helpers/HelpersFunction"
 
 /**
  * Expected API:

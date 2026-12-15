@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
 
 /** The "same value in the row or the column" flag of every cell. */
 const valueFlags = (futoshiki: Futoshiki): boolean[][] =>

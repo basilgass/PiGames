@@ -2,8 +2,7 @@
 
 import {onMounted, ref, useTemplateRef} from "vue"
 import FutoshikiGrid from "./FutoshikiGrid.vue"
-import {FUTOSHIKI_PRESETS} from "../../../src/futoshiki/futoshiki.generator"
-import type {Difficulty} from "../../../src/types/game.types"
+import {type Difficulty, FUTOSHIKI_PRESETS} from "../../../src"
 
 const puzzle = useTemplateRef<typeof FutoshikiGrid>('grid')
 

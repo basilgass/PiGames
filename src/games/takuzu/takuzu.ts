@@ -1,9 +1,9 @@
-import type {TakuzuCell, TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle, TakuzuSpec} from "./Takuzu.types"
-import {forEach2D, getNeighbours, map2D} from "../grid"
-import {generatorTakuzuPuzzle} from "./Takuzu.generator"
-import {solveTakuzu} from "./Takuzu.solver"
-import {GameFacade} from "../pigame.facade"
-import type {SolverResult} from "../types/solver.types"
+import type {TakuzuCell, TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle, TakuzuSpec} from "./takuzu.types"
+import {generatorTakuzuPuzzle} from "./takuzu.generator"
+import {solveTakuzu} from "./takuzu.solver"
+import {GameFacade} from "../../core/pigame.facade"
+import {forEach2D, getNeighbours, map2D} from "../../helpers/grid"
+import type {SolverResult} from "../../core/types/solver.types"
 
 /**
  * A Takuzu game (binary puzzle): a grid of 0 and 1 where every row and every column holds as many 0 as 1, no three equal
@@ -229,7 +229,7 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 			if (value === '1' || value === 'x' || value === 'X') return 1
 			if (value === '_' || value === ' ') return null
 
-			throw new Error(`Line ${row+1}, column ${col+1} : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
+			throw new Error(`Line ${row + 1}, column ${col + 1} : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
 		})
 
 		return {size, givens: validatedGrid}

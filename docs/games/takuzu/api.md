@@ -277,6 +277,8 @@ import {solveTakuzu} from "pigames"
 const result = solveTakuzu(game.toPuzzle(), {maxGuesses: 0})   // the logic alone
 ```
 
+The cells of `result.ambiguousCells` have a `value` that is a **mask of candidates**: the bit 0 is set when the value 0 is possible, the bit 1 when the value 1 is possible. An empty cell that the logic could not decide has the mask `0b11` (3), and the cell of a contradiction has the mask `0`. A cell with one value only has `0b01` (0) or `0b10` (1), and is never listed.
+
 <!--@include: ../futoshiki/_generated/fields-SolverResult.md-->
 
 <!--@include: ../futoshiki/_generated/fields-SolverDeduction.md-->

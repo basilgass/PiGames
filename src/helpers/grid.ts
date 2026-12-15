@@ -1,4 +1,4 @@
-import type {CellDirection} from "./types/game.types"
+import type {CellDirection} from "../core/types/game.types"
 
 /** A grid that a function reads and does not change: an array of rows, each row an array of values. */
 type ReadonlyGrid<T> = readonly (readonly T[])[]
@@ -73,7 +73,6 @@ export function forEachInOrthogonal<T>(
 	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void,
 	includeSelf?: boolean): void {
 
-	const arr: T[] = []
 	if (includeSelf) callback(grid[row][col], row, col, grid)
 
 	// Work on the column

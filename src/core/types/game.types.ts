@@ -16,10 +16,10 @@ export interface RowColValue {
 	/** The column of the cell, starting at 0. */
 	col: number,
 	/**
-	 * The candidates of the cell as a bit mask (Futoshiki; a mask of 0 means that no value is possible), or `null`
-	 * when the cell has no value yet (Takuzu).
+	 * The candidates of the cell as a bit mask: a single bit for a cell that has its value, several bits for a cell
+	 * that is still ambiguous, and 0 when no value is possible (a contradiction).
 	 */
-	value: number | null
+	value: number
 }
 
 /** A side of a cell. */
@@ -127,7 +127,7 @@ export interface GameSnapshotBase {
 }
 
 /** The contradictions of a cell: a flag for each kind. A cell has a contradiction when one of the flags is true. */
-export type ContradictionBase = Record<string, boolean>
+export type ContradictionBase = object
 
 /**
  * The types of a game, gathered in one place: `GameFacade<Spec>` reads them as `Spec['cell']`, `Spec['puzzle']`...

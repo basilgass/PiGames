@@ -1,4 +1,4 @@
-import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/futoshiki/futoshiki.types"
+import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/games/futoshiki/futoshiki.types"
 
 /**
  * Builds puzzles for the solver tests without the Futoshiki class, which only accepts the sizes 3 to 9:

@@ -12,7 +12,7 @@ import {
     getOrthogonals,
     map2D,
     some2D
-} from "../src/grid"
+} from "../src/helpers/grid"
 
 const grid = [
     [1, 2, 3],

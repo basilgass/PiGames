@@ -1,6 +1,6 @@
 import {describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {FutoshikiSnapshot} from "../src/futoshiki/futoshiki.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import type {FutoshikiSnapshot} from "../src/games/futoshiki/futoshiki.types"
 
 /**
  * The game side of the Futoshiki class: what a player does and what an interface asks.

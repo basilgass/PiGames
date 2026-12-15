@@ -1,12 +1,10 @@
 <script setup lang="ts">
 
-import type {TakuzuCell as TakuzuCellType, TakuzuConfig} from "../../../src/takuzu/Takuzu.types"
 import {onMounted, onUnmounted, ref, shallowRef} from "vue"
-import {Takuzu} from "../../../src/takuzu/Takuzu"
 import TakuzuCell from "./TakuzuCell.vue"
-import {createGrid, filter2D} from "../../../src/grid"
-import type {PuzzleEvent} from "../../../src"
-import {bits} from "../../../src/bits"
+import {type PuzzleEvent, Takuzu, type TakuzuConfig, type TakuzuCell as TakuzuCellType} from "../../../src"
+import {bits} from "../../../src/helpers/bits"
+import {createGrid, filter2D} from "../../../src/helpers/grid"
 
 
 const size = ref(8)

@@ -1,9 +1,9 @@
 import type {PuzzleEvent, PuzzleListener, RecordItem} from "./types/history.types"
-import {validateCoordinates, validateInteger, validateSize} from "./validate"
-import {createGrid, every2D, forEach2D, isGridSquare, map2D, some2D} from "./grid"
 import type {HintType, SolverResult} from "./types/solver.types"
 import type {GamePuzzleBase, GameSnapshotBase, GameSpec, SolverConfig} from "./types/game.types"
-import {bits} from "./bits"
+import {createGrid, every2D, forEach2D, isGridSquare, map2D, some2D} from "../helpers/grid"
+import {validateCoordinates, validateInteger, validateSize} from "../helpers/validate"
+import {bits} from "../helpers/bits"
 
 /**
  * The base of the grid games of the library: the state of a game (the cells, the history, the listeners) and
@@ -269,9 +269,10 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * Hook: writes in the cells what `_extraPuzzle` gives. The grid is new and empty, at the size of the puzzle, and the
 	 * puzzle has been checked. The default is nothing.
 	 *
-	 * @param puzzle - the puzzle
+	 * @param _puzzle - the puzzle
 	 */
-	protected _loadExtraPuzzle(puzzle: Spec['puzzle']): void {
+	protected _loadExtraPuzzle(_puzzle: Spec['puzzle']): void {
+		// nothing by default
 	}
 
 	/**
@@ -331,9 +332,10 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	/**
 	 * Hook: writes in the cells the extra fields of a snapshot, after the puzzle is loaded. The default is nothing.
 	 *
-	 * @param snapshot - the snapshot, already checked
+	 * @param _snapshot - the snapshot, already checked
 	 */
-	protected _loadExtraSnapshot(snapshot: Spec['snapshot']): void {
+	protected _loadExtraSnapshot(_snapshot: Spec['snapshot']): void {
+		// nothing by default
 	}
 
 	/**
@@ -474,10 +476,10 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * Hook: checks the rules of the puzzle that are not about the values (the signs of Futoshiki). It is called before
 	 * the game holds the puzzle: read the size from `puzzle.size`, not from `this.size`. The default is nothing.
 	 *
-	 * @param puzzle - the puzzle
+	 * @param _puzzle - the puzzle
 	 * @throws Error if the puzzle is not valid
 	 */
-	protected _validateExtraPuzzle(puzzle: Spec['puzzle']): void {
+	protected _validateExtraPuzzle(_puzzle: Spec['puzzle']): void {
 		// nothing by default
 	}
 
@@ -604,10 +606,11 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	/**
 	 * Hook: checks the extra fields of a snapshot, after the common checks. The default is nothing.
 	 *
-	 * @param snapshot - the snapshot
+	 * @param _snapshot - the snapshot
 	 * @throws Error if an extra field is not valid
 	 */
-	protected _validateExtraSnapshot(snapshot: Spec['snapshot']): void {
+	protected _validateExtraSnapshot(_snapshot: Spec['snapshot']): void {
+		// nothing by default
 	}
 
 	/**

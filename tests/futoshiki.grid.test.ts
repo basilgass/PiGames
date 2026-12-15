@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
 
 const text = (...lines: string[]) => lines.join('\n')
 const givenGrid = (f: Futoshiki) => f.grid.map(row => row.map(cell => cell.given))

@@ -2,8 +2,8 @@
 
 import {Futoshiki, type FutoshikiCell as FutoshikiCellType, type FutoshikiConfig, type PuzzleEvent} from "../../../src"
 import {onMounted, onUnmounted, ref, shallowRef} from "vue"
-import {createGrid, filter2D} from "../../../src/grid"
 import FutoshikiCell from "./FutoshikiCell.vue"
+import {createGrid, filter2D} from "../../../src/helpers/grid"
 
 const size = ref(7)
 const futo = new Futoshiki().emptyGrid(size.value)

@@ -1,11 +1,11 @@
-import {validateInteger, validateSize} from "../validate"
-import type {Takuzu} from "./Takuzu"
-import type {TakuzuConfig, TakuzuPuzzle} from "./Takuzu.types"
-import {shuffleArray} from "../HelpersFunction"
-import {solveTakuzu} from "./Takuzu.solver"
-import {forEach2D, getCell} from "../grid"
-import type {Difficulty, RowCol} from "../types/game.types"
-import {RandomFillAttemps} from "../pigame.errors"
+import type {Takuzu} from "./takuzu"
+import type {TakuzuConfig, TakuzuPuzzle} from "./takuzu.types"
+import {solveTakuzu} from "./takuzu.solver"
+import type {Difficulty, RowCol} from "../../core/types/game.types"
+import {validateInteger, validateSize} from "../../helpers/validate"
+import {shuffleArray} from "../../helpers/HelpersFunction"
+import {RandomFillAttemps} from "../../core/pigame.errors"
+import {forEach2D, getCell} from "../../helpers/grid"
 
 /** A clue of the puzzle: a displayed value, that the generator may hide. */
 interface GeneratorValueClue extends RowCol {

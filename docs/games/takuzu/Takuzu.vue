@@ -2,8 +2,7 @@
 
 import {onMounted, ref, useTemplateRef} from "vue"
 import TakuzuGrid from "./TakuzuGrid.vue"
-import {TAKUZU_PRESETS} from "../../../src/takuzu/Takuzu.generator"
-import type {Difficulty} from "../../../src/pigame.types"
+import {type Difficulty, TAKUZU_PRESETS} from "../../../src"
 
 const puzzle = useTemplateRef<typeof TakuzuGrid>('grid')
 

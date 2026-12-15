@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {solveTakuzu} from "../src/takuzu/Takuzu.solver"
-import type {TakuzuPuzzle} from "../src/takuzu/Takuzu.types"
+import {solveTakuzu} from "../src/games/takuzu/takuzu.solver"
+import type {TakuzuPuzzle} from "../src/games/takuzu/takuzu.types"
 import {
     bruteForceTakuzu,
     gridFromText,
@@ -196,6 +196,13 @@ describe('solveTakuzu - several solutions', () => {
         expect(respectsGivens(solution!, grid)).toBe(true)
     })
 
+    test('the ambiguous cells hold the mask of their candidates: 0b11, both values are possible', () => {
+        const {ambiguousCells} = solveTakuzu(puzzleOf(SEVERAL['an empty 4x4']))
+
+        expect(ambiguousCells.length).toBeGreaterThan(0)
+        for (const {value} of ambiguousCells) expect(value).toBe(0b11)
+    })
+
     test('the ambiguous cells are empty cells of the puzzle', () => {
         const grid = SEVERAL['a 6x6 with a few givens']
         const {ambiguousCells} = solveTakuzu(puzzleOf(grid))
@@ -231,6 +238,51 @@ describe('solveTakuzu - no solution', () => {
         const result = solveTakuzu(puzzleOf(CONTRADICTIONS['three zeros in a row']))
 
         expect(result.ambiguousCells).toHaveLength(1)
+    })
+
+    test('the cell of the contradiction has a mask of 0: no value is possible', () => {
+        const result = solveTakuzu(puzzleOf(CONTRADICTIONS['three zeros in a row']))
+
+        expect(result.ambiguousCells[0].value).toBe(0)
+    })
+})
+
+// ---------------------------------------------------------------------------
+// The option bigHoles
+// ---------------------------------------------------------------------------
+
+describe('solveTakuzu - the option bigHoles', () => {
+    // A puzzle where the technique `hole` is used before the first guess.
+    const puzzle = () => puzzleOf(GUESS_PUZZLES['6x6'])
+    const holes = (deductions: {technique: string}[]) => deductions.filter(d => d.technique === 'hole')
+
+    test('is on by default', () => {
+        const byDefault = solveTakuzu(puzzle(), {trackDeductions: true})
+        const on = solveTakuzu(puzzle(), {trackDeductions: true, bigHoles: true})
+
+        expect(byDefault.guesses).toBe(on.guesses)
+        expect(byDefault.deductions).toEqual(on.deductions)
+    })
+
+    test('on: the technique hole is used', () => {
+        const {deductions} = solveTakuzu(puzzle(), {trackDeductions: true, bigHoles: true})
+
+        expect(holes(deductions).length).toBeGreaterThan(0)
+    })
+
+    test('off: the technique hole is never used', () => {
+        const {deductions} = solveTakuzu(puzzle(), {trackDeductions: true, bigHoles: false})
+
+        expect(holes(deductions)).toEqual([])
+    })
+
+    test('off: the same unique solution, with more guesses', () => {
+        const on = solveTakuzu(puzzle(), {bigHoles: true})
+        const off = solveTakuzu(puzzle(), {bigHoles: false})
+
+        expect(off.unique).toBe(true)
+        expect(off.solution).toEqual(on.solution)
+        expect(off.guesses).toBeGreaterThan(on.guesses)
     })
 })
 

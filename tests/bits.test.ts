@@ -1,8 +1,8 @@
 import {describe, expect, test, vi} from 'vitest'
-import {bits} from "../src/bits"
+import {bits} from "../src/helpers/bits"
 
 const {
-    above, add, below, bit, complement, count, difference, full, has, highest, intersection, isSingle, lowest, remove, union, values
+    above, add, below, bit, complement, count, difference, full, has, highest, intersection, isSingle, lowest, remove, single, union, values
 } = bits
 
 /**
@@ -172,8 +172,14 @@ describe('isSingle', () => {
 })
 
 describe('lowest', () => {
-    test('is 0 for an empty set', () => {
-        expect(lowest(0)).toBe(0)
+    test('is null for an empty set', () => {
+        expect(lowest(0)).toBeNull()
+    })
+
+    test('tells the set {0} from the empty set', () => {
+        expect(lowest(0b1)).toBe(0)
+        expect(lowest(0b11)).toBe(0)
+        expect(lowest(0)).not.toBe(0)
     })
 
     test('finds the smallest value', () => {
@@ -183,13 +189,18 @@ describe('lowest', () => {
     })
 
     test('agrees with the list of values, for every subset of 1..9', () => {
-        for (const list of subsets) expect(lowest(maskOf(...list))).toBe(list.length === 0 ? 0 : Math.min(...list))
+        for (const list of subsets) expect(lowest(maskOf(...list))).toBe(list.length === 0 ? null : Math.min(...list))
     })
 })
 
 describe('highest', () => {
-    test('is 0 for an empty set', () => {
-        expect(highest(0)).toBe(0)
+    test('is null for an empty set', () => {
+        expect(highest(0)).toBeNull()
+    })
+
+    test('tells the set {0} from the empty set', () => {
+        expect(highest(0b1)).toBe(0)
+        expect(highest(0b11)).toBe(1)
     })
 
     test('finds the greatest value', () => {
@@ -200,7 +211,32 @@ describe('highest', () => {
     })
 
     test('agrees with the list of values, for every subset of 1..9', () => {
-        for (const list of subsets) expect(highest(maskOf(...list))).toBe(list.length === 0 ? 0 : Math.max(...list))
+        for (const list of subsets) expect(highest(maskOf(...list))).toBe(list.length === 0 ? null : Math.max(...list))
+    })
+})
+
+describe('single', () => {
+    test('gives the only value of the set', () => {
+        expect(single(0b10)).toBe(1)
+        expect(single(0b1000)).toBe(3)
+        expect(single(bit(30))).toBe(30)
+    })
+
+    test('gives 0 for the set {0}', () => {
+        expect(single(0b1)).toBe(0)
+    })
+
+    test('throws for an empty set', () => {
+        expect(() => single(0)).toThrow(RangeError)
+    })
+
+    test('throws for a set of several values', () => {
+        expect(() => single(0b1010)).toThrow(RangeError)
+        expect(() => single(0b11)).toThrow(RangeError)
+    })
+
+    test('agrees with the list of values, for every set of one value', () => {
+        for (let value = 0; value <= 30; value++) expect(single(bit(value))).toBe(value)
     })
 })
 

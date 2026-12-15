@@ -1,23 +1,11 @@
+import type {CellTypeBase} from "../../core/types/game.types"
+
 /** A cell of a Takuzu game. The values are 0 and 1, and `null` is an empty cell. */
-export interface TakuzuCell {
-	/** Row id. */
-	row: number,
-	/** Column id. */
-	col: number,
-	/** The value displayed for the puzzle (`null` when hidden). */
-	given: number | null,
-	/** The value given by the user (`null` when empty). */
-	userValue: number | null,
-	/**
-	 * The notes of the player: a bit mask where the bit `v` is set when the value `v` is noted.
-	 * Use `getUserCandidates` to read it as a list of values.
-	 */
-	userCandidates: number,
-	/** The contradictions found by the validation of the user values (`validateUserValues`). */
-	contradiction: {
-		/** The same value is in the same row or in the same column. */
-		value: boolean,
-	}
+export interface TakuzuCell extends CellTypeBase<TakuzuContradiction> {}
+
+export interface TakuzuContradiction {
+	/** The same value is in the same row or in the same column. */
+	value: boolean,
 }
 
 /** The options of the solver and of the generator of Takuzu. */
@@ -105,7 +93,7 @@ export interface TakuzuSpec {
 	/** The options of the solver and of the generator. */
 	config: TakuzuConfig,
 	/** The contradictions of a cell: one flag, true when a rule is broken. */
-	contradiction: {value: boolean},
+	contradiction: TakuzuContradiction,
 	/** A cell of the grid. */
 	cell: TakuzuCell,
 	/** The puzzle: the displayed values. */

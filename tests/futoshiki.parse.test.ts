@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
 
 // Texts are built from arrays of lines: trailing spaces are not preserved by every editor.
 const text = (...lines: string[]) => lines.join('\n')

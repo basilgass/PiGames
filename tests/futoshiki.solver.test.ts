@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
-import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../src/futoshiki/futoshiki.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
+import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../src/games/futoshiki/futoshiki.types"
 import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
 import {completePuzzle} from "./helpers/completePuzzle"
 import {emptyPuzzle, puzzleOf} from "./helpers/puzzleBuilder"

@@ -1,4 +1,4 @@
-import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/futoshiki/futoshiki.types"
+import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/games/futoshiki/futoshiki.types"
 
 /**
  * Reference solver for the tests.

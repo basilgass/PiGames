@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {FutoshikiDeductionTechnique} from "../src/futoshiki/futoshiki.types"
-import type {HintType} from "../src/types/solver.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import type {FutoshikiDeductionTechnique} from "../src/games/futoshiki/futoshiki.types"
+import type {HintType} from "../src/core/types/solver.types"
 
 /**
  * The hint of a game:

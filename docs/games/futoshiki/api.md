@@ -335,10 +335,10 @@ The right column was measured **before** the limit of 20 guesses was added to th
 ## Rating the difficulty
 
 ```ts
-import {rateDifficulty} from "pigames"
+import {solveFutoshiki} from "pigames"
 
-rateDifficulty(game.toPuzzle())   // 0 to 6, or null
-game.getDifficulty()              // the same, kept until the puzzle changes
+solveFutoshiki(game.toPuzzle()).difficultyRating   // 0 to 6, or null
+game.getDifficulty()                               // the same, kept until the puzzle changes
 ```
 
 The level is the one of the weakest solver that proves the puzzle unique:
@@ -350,7 +350,7 @@ The level is the one of the weakest solver that proves the puzzle unique:
 | 2 to 5 | 1, 2, 3 or 4 guesses |
 | 6 | 5 guesses or more (the level never goes above 6) |
 
-`null` when the puzzle does not have exactly one solution. The same rating is given by `solveFutoshiki(puzzle).difficultyRating`, with no second call, and `game.getDifficulty()` reads it without a new search when the solution is already known. `rateDifficulty` and `solveFutoshiki` have no limit of guesses: on a hard 8x8 or 9x9 puzzle, the rating can take a few seconds. `game.getDifficulty()` stops at the limit of the game, **20 guesses**, and gives `null` beyond.
+`null` when the puzzle does not have exactly one solution. `solveFutoshiki` gives the rating with the solution, in the same search, and `game.getDifficulty()` reads it without a new search when the solution is already known. `solveFutoshiki` has no limit of guesses by default: on a hard 8x8 or 9x9 puzzle, the rating can take a few seconds. `game.getDifficulty()` stops at the limit of the game, **20 guesses**, and gives `null` beyond.
 
 The level is the one of the puzzle, not of a player: it depends on the order in which the solver tries the cells, so another solver could count another number of guesses.
 
@@ -365,6 +365,8 @@ import {solveFutoshiki} from "pigames"
 
 const result = solveFutoshiki(game.toPuzzle())
 ```
+
+The cells of `result.ambiguousCells` have a `value` that is a **mask of candidates**: the bit `v` is set when the value `v` is still possible. For a puzzle with several solutions, they are the cells that the logic could not decide (more than one bit). For a puzzle without a solution, it is one cell with the mask `0`, where the contradiction was found.
 
 <!--@include: ./_generated/fields-SolverResult.md-->
 

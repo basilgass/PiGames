@@ -1,11 +1,11 @@
 import type {FutoshikiConfig, FutoshikiPuzzle} from "./futoshiki.types"
-import {fillGrid} from "../fillGrid"
-import {forEach2D} from "../grid"
-import {shuffleWeighted} from "../HelpersFunction"
 import type {Futoshiki} from "./futoshiki"
 import {solveFutoshiki} from "./futoshiki.solver"
-import {validateInteger} from "../validate"
-import type {Difficulty, RowCol} from "../types/game.types"
+import {forEach2D} from "../../helpers/grid"
+import type {Difficulty, RowCol} from "../../core/types/game.types"
+import {validateInteger} from "../../helpers/validate"
+import {shuffleWeighted} from "../../helpers/HelpersFunction"
+import {fillGrid} from "../../helpers/fillGrid"
 
 /** A clue that is a displayed value. */
 interface GeneratorValueClue extends RowCol {

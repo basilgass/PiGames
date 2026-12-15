@@ -3,6 +3,8 @@
 // ---------------------------------------------------------------------------
 
 
+import type {CellTypeBase} from "../../core/types/game.types"
+
 /** An inequality sign between two neighbour cells, or `null` when there is none. */
 export type FutoshikiInequalityType = '<' | '>' | null
 
@@ -12,39 +14,25 @@ export type FutoshikiInequalityType = '<' | '>' | null
 // ---------------------------------------------------------------------------
 
 /** A cell of a Futoshiki game. */
-export interface FutoshikiCell {
-	/** Row id. */
-	row: number,
-	/** Column id. */
-	col: number,
-	/** The value displayed for the puzzle (`null` when hidden). */
-	given: number | null,
-	/** The value given by the user (`null` when empty). */
-	userValue: number | null,
-	/**
-	 * The notes of the player: a bit mask where the bit `v` is set when the value `v` is noted.
-	 * Use `getUserCandidates` to read it as a list of values.
-	 */
-	userCandidates: number,
+export interface FutoshikiCell extends CellTypeBase<FutoshikiContradiction>{
 	/** The sign between this cell and the cell on its right. */
 	right: FutoshikiInequalityType,
 	/** The sign between this cell and the cell below it. */
 	bottom: FutoshikiInequalityType,
-	/** The contradictions found by the validation of the user values (`validateUserValues`). */
-	contradiction: {
-		/** The same value is in the same row or in the same column. */
-		value: boolean,
-		/** The sign on the right of the cell is not respected. */
-		right: boolean,
-		/** The sign on the left of the cell (stored by its left neighbour) is not respected. */
-		left: boolean,
-		/** The sign below the cell is not respected. */
-		bottom: boolean,
-		/** The sign above the cell (stored by its upper neighbour) is not respected. */
-		top: boolean,
-	}
 }
 
+export interface FutoshikiContradiction {
+	/** The same value is in the same row or in the same column. */
+	value: boolean,
+	/** The sign on the right of the cell is not respected. */
+	right: boolean,
+	/** The sign on the left of the cell (stored by its left neighbour) is not respected. */
+	left: boolean,
+	/** The sign below the cell is not respected. */
+	bottom: boolean,
+	/** The sign above the cell (stored by its upper neighbour) is not respected. */
+	top: boolean,
+}
 /**
  * A puzzle as the solver reads it: three n x n arrays containing the values and
  * the inequality signs (horizontally and vertically).
@@ -154,7 +142,7 @@ export interface FutoshikiSpec {
 	/** The options of the solver and of the generator. */
 	config: FutoshikiConfig,
 	/** The contradictions of a cell: the same value in the line, and the four signs. */
-	contradiction: { value: boolean, right: boolean, bottom: boolean, left: boolean, top: boolean },
+	contradiction: FutoshikiContradiction,
 	/** A cell of the grid. */
 	cell: FutoshikiCell,
 	/** The puzzle: the displayed values and the signs. */

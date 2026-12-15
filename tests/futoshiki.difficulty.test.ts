@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {FUTOSHIKI_PRESETS} from "../src/futoshiki/futoshiki.generator"
-import {rateDifficulty} from "../src/futoshiki/futoshiki.solver"
-import * as solver from "../src/futoshiki/futoshiki.solver"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {FUTOSHIKI_PRESETS} from "../src/games/futoshiki/futoshiki.generator"
+import {rateDifficulty} from "./helpers/rateDifficulty"
+import * as solver from "../src/games/futoshiki/futoshiki.solver"
 import {emptyPuzzle, puzzleOf} from "./helpers/puzzleBuilder"
 
 /**
@@ -11,8 +11,8 @@ import {emptyPuzzle, puzzleOf} from "./helpers/puzzleBuilder"
  */
 
 // The solver is wrapped to count its calls: the real one is still the one that runs.
-vi.mock("../src/futoshiki/futoshiki.solver", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../src/futoshiki/futoshiki.solver")>()
+vi.mock("../src/games/futoshiki/futoshiki.solver", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../src/games/futoshiki/futoshiki.solver")>()
     return {...actual, solveFutoshiki: vi.fn(actual.solveFutoshiki)}
 })
 

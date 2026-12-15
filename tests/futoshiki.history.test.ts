@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
 
 /**
  * The history of the moves of the player (values and notes):

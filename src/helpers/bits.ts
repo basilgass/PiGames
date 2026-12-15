@@ -13,7 +13,8 @@
  * - a value is an integer from 0 to 30 (a 32 bits number must stay positive, so the bit 31 is never used);
  * - a mask is a positive integer, and 0 is the empty set;
  * - the functions never modify their parameters, they return a new number;
- * - the functions do not validate their parameters (`validMask` is the one that checks a mask).
+ * - the functions do not validate their parameters (`validMask` is the one that checks a mask), except `single`;
+ * - `lowest` and `highest` give `null` for the empty set, because 0 is a value too (the set {0}).
  *
  * The functions are grouped in the `bits` object, at the end of the file.
  */
@@ -87,30 +88,68 @@ function isSingle(mask: number): boolean {
 }
 
 /**
- * The smallest value of the set, or 0 when the set is empty.
- * Because the value 0 can be in a set too (Takuzu), 0 does not tell an empty set from the set `{0}`: test the mask
- * itself (`mask === 0`) when the difference matters.
+ * The only value of a set that has exactly one value. It is the way to read a cell that is solved: unlike `lowest`,
+ * it has no `null` to check, and a set that is not single is an error, not a wrong value.
  *
- * lowest(0b11000) = 3
- * lowest(0b1010)  = 1
- * lowest(0b1)     = 0   (the set {0})
- * lowest(0)       = 0   (the empty set)
+ * single(0b10)   = 1
+ * single(0b1000) = 3
+ * single(0b1)    = 0   (the set {0})
+ *
+ * @param mask - a set of exactly one value
+ * @returns the value
+ * @throws RangeError if the set is empty or has several values
  */
-function lowest(mask: number): number {
-    if (mask === 0) return 0
-
-    return 31 - Math.clz32(mask & -mask) // mask & -mask : isolate the lowest bit
+function single(mask: number): number {
+    if(!isSingle(mask)) throw new RangeError('The mask is not single')
+    return lowestBit(mask)
 }
 
 /**
- * The greatest value of the set, or 0 when the set is empty (the same remark as `lowest` for the set `{0}`).
+ * The smallest value of the set, or `null` when the set is empty.
+ * The value 0 can be in a set too (Takuzu), so the empty set cannot be told by a number: `null` is the only answer
+ * that is never a value.
+ *
+ * lowest(0b11000) = 3
+ * lowest(0b1010)  = 1
+ * lowest(0b1)     = 0      (the set {0})
+ * lowest(0)       = null   (the empty set)
+ *
+ * @param mask - the set
+ * @returns the smallest value, or `null` for the empty set
+ */
+function lowest(mask: number): number | null{
+    if (mask === 0) return null
+
+    return lowestBit(mask)
+}
+
+/**
+ * The smallest value of a set that is not empty. It has no check, to be used where the set cannot be empty (the
+ * loop of `values`); with the empty set, it gives -1. The other functions use `lowest` or `single`.
+ *
+ * lowestBit(0b1010) = 1
+ *
+ * @param mask - a set of at least one value
+ * @returns the smallest value
+ */
+function lowestBit(mask: number): number {
+    return 31 - Math.clz32(mask & -mask)  // mask & -mask : isolate the lowest bit
+}
+
+/**
+ * The greatest value of the set, or `null` when the set is empty (the same remark as `lowest` for the set `{0}`).
  *
  * highest(0b11000) = 4
  * highest(0b1010)  = 3
- * highest(0)       = 0
+ * highest(0b1)     = 0      (the set {0})
+ * highest(0)       = null   (the empty set)
+ *
+ * @param mask - the set
+ * @returns the greatest value, or `null` for the empty set
  */
-function highest(mask: number): number {
-    if (mask === 0) return 0
+function highest(mask: number): number | null {
+    if (mask === 0) return null
+
     return 31 - Math.clz32(mask)
 }
 
@@ -125,7 +164,7 @@ function values(mask: number): number[] {
     const result: number[] = []
 
     for (let m = mask; m !== 0; m &= m - 1) {
-        result.push(lowest(m))
+        result.push(lowestBit(m))
     }
 
     return result
@@ -290,6 +329,7 @@ export const bits = {
     has,
     count,
     isSingle,
+    single,
     lowest,
     highest,
     values,

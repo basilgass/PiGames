@@ -1,8 +1,9 @@
 import {describe, expect, test} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {FUTOSHIKI_PRESETS} from "../src/futoshiki/futoshiki.generator"
-import {rateDifficulty, solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
-import type {FutoshikiConfig, FutoshikiPuzzle} from "../src/futoshiki/futoshiki.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {FUTOSHIKI_PRESETS} from "../src/games/futoshiki/futoshiki.generator"
+import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
+import {rateDifficulty} from "./helpers/rateDifficulty"
+import type {FutoshikiConfig, FutoshikiPuzzle} from "../src/games/futoshiki/futoshiki.types"
 
 /**
  * The recipe of a Web Worker (api.md) relies on the messages: a message is copied with the structured clone

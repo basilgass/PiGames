@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import {solveFutoshiki} from "../src/futoshiki/futoshiki.solver"
-import type {FutoshikiConfig} from "../src/futoshiki/futoshiki.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
+import type {FutoshikiConfig} from "../src/games/futoshiki/futoshiki.types"
 
 /**
  * The options of `generate` are checked before the game is touched: an option that is given with a value that

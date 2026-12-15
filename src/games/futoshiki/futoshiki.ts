@@ -6,13 +6,13 @@ import type {
 	FutoshikiPuzzle,
 	FutoshikiSpec,
 } from "./futoshiki.types"
-import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, map2D} from "../grid"
-import {validateCoordinates, validateInteger} from "../validate"
 import {generateFutoshikiPuzzle} from "./futoshiki.generator"
 import {solveFutoshiki} from "./futoshiki.solver"
-import type {CellDirection} from "../types/game.types"
-import type {SolverResult} from "../types/solver.types"
-import {GameFacade} from "../pigame.facade"
+import {GameFacade} from "../../core/pigame.facade"
+import type {CellDirection} from "../../core/types/game.types"
+import {validateCoordinates, validateInteger} from "../../helpers/validate"
+import type {SolverResult} from "../../core/types/solver.types"
+import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, map2D} from "../../helpers/grid"
 
 /**
  * A Futoshiki game: a grid of cells, with displayed values (givens), inequality signs

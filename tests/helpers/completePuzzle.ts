@@ -1,5 +1,5 @@
-import {fillGrid} from "../../src/fillGrid"
-import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/futoshiki/futoshiki.types"
+import {fillGrid} from "../../src/helpers/fillGrid"
+import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/games/futoshiki/futoshiki.types"
 
 /**
  * The puzzle a generator starts from: a random Latin square where every cell is a given

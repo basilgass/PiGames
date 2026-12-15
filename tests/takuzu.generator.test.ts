@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
-import {Takuzu} from "../src/takuzu/Takuzu"
-import {solveTakuzu} from "../src/takuzu/Takuzu.solver"
-import type {TakuzuPuzzle} from "../src/takuzu/Takuzu.types"
+import {Takuzu} from "../src/games/takuzu/takuzu"
+import {solveTakuzu} from "../src/games/takuzu/takuzu.solver"
+import type {TakuzuPuzzle} from "../src/games/takuzu/takuzu.types"
 import {bruteForceTakuzu, isValidTakuzu, respectsGivens} from "./helpers/takuzuBruteForce"
 
 /**

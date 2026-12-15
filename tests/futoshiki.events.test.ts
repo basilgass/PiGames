@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/futoshiki/futoshiki"
-import type {PuzzleEvent, PuzzleGridEvent, PuzzleUserEvent, RecordItem} from "../src/types/history.types"
+import {Futoshiki} from "../src/games/futoshiki/futoshiki"
+import type {PuzzleEvent, PuzzleGridEvent, PuzzleUserEvent, RecordItem} from "../src/core/types/history.types"
 
 /**
  * The events of a game: onChange(listener) gives back a function that removes the listener.

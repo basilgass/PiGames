@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Takuzu} from "../src/takuzu/Takuzu"
+import {Takuzu} from "../src/games/takuzu/takuzu"
 import {gridFromText} from "./helpers/takuzuBruteForce"
 
 /**

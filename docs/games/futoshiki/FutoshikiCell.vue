@@ -2,8 +2,8 @@
 
 import FutoshikiChevron from "./FutoshikiChevron.vue"
 import {computed} from "vue"
-import {bits} from "../../../src/bits"
 import {type FutoshikiCell} from "../../../src"
+import {bits} from "../../../src/helpers/bits"
 
 const props = defineProps<{
 	size: number,
