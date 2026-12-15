@@ -1,4 +1,4 @@
-import {fillGrid} from "../../src/helpers/fillGrid"
+import {fillGrid} from "../../src/helpers/gridFillers/fillGrid"
 import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/games/futoshiki/futoshiki.types"
 
 /**

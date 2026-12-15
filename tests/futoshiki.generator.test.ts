@@ -1,6 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {Futoshiki} from "../src/games/futoshiki/futoshiki"
-import {generateFutoshikiPuzzle} from "../src/games/futoshiki/futoshiki.generator"
+import {generateFutoshiki} from "../src/games/futoshiki/futoshiki.generator"
 import {solveFutoshiki} from "../src/games/futoshiki/futoshiki.solver"
 import type {FutoshikiPuzzle} from "../src/games/futoshiki/futoshiki.types"
 import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
@@ -8,10 +7,9 @@ import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
 /**
  * Expected API of the generator:
  *
- *   generateFutoshikiPuzzle(puzzle: Futoshiki, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle
+ *   generateFutoshiki(size: number, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle
  *
- *   - puzzle is an empty Futoshiki of the wanted size (emptyGrid(size)); its size is the one used
- *     (the size validation is done by Futoshiki, not by the generator)
+ *   - size is the size of the wanted puzzle (the size validation of a game is done by Futoshiki.generate)
  *   - the puzzle has exactly one solution (checked by the solver AND by the brute force)
  *   - the puzzle is minimal: hiding any remaining given or sign makes the solution ambiguous
  *   - the puzzle is well formed: size x size grids, a hidden given is 0, a hidden sign is null,
@@ -21,7 +19,7 @@ import {bruteForceSolutions, isValidSolution} from "./helpers/bruteForce"
  */
 
 const generate = (size: number): FutoshikiPuzzle =>
-    generateFutoshikiPuzzle(new Futoshiki().emptyGrid(size))
+    generateFutoshiki(size)
 
 /** Small deterministic random generator, so that a failure can always be reproduced. */
 function seededRandom(seed: number): () => number {
@@ -50,19 +48,17 @@ afterEach(() => {
     vi.restoreAllMocks()
 })
 
-describe('generateFutoshikiPuzzle - arguments', () => {
+describe('generateFutoshiki - arguments', () => {
     test.each([3, 4, 5, 6, 7, 8, 9])('size %i is accepted', (size) => {
         expect(() => generate(size)).not.toThrow()
     }, 30000)
 
-    test('the size of the given Futoshiki is the size of the puzzle', () => {
-        const futoshiki = new Futoshiki().emptyGrid(5)
-
-        expect(generateFutoshikiPuzzle(futoshiki).size).toBe(5)
+    test('the given size is the size of the puzzle', () => {
+        expect(generateFutoshiki(5).size).toBe(5)
     })
 })
 
-describe('generateFutoshikiPuzzle - shape', () => {
+describe('generateFutoshiki - shape', () => {
     test.each([3, 4, 5, 6])('size %i: grids are size x size and the size is kept', (size) => {
         const puzzle = generate(size)
 
@@ -103,7 +99,7 @@ describe('generateFutoshikiPuzzle - shape', () => {
     })
 })
 
-describe('generateFutoshikiPuzzle - uniqueness', () => {
+describe('generateFutoshiki - uniqueness', () => {
     test.each([3, 4, 5, 6, 7])('size %i: the solver finds exactly one solution', (size) => {
         const result = solveFutoshiki(generate(size))
 
@@ -142,7 +138,7 @@ describe('generateFutoshikiPuzzle - uniqueness', () => {
     })
 })
 
-describe('generateFutoshikiPuzzle - minimality', () => {
+describe('generateFutoshiki - minimality', () => {
     test.each([3, 4, 5, 6])('size %i: hiding any remaining given makes the puzzle ambiguous', (size) => {
         const puzzle = generate(size)
 
@@ -185,7 +181,7 @@ describe('generateFutoshikiPuzzle - minimality', () => {
     })
 })
 
-describe('generateFutoshikiPuzzle - randomness', () => {
+describe('generateFutoshiki - randomness', () => {
     test('same seed, same puzzle', () => {
         vi.spyOn(Math, 'random').mockImplementation(seededRandom(7))
         const first = generate(5)

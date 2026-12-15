@@ -6,7 +6,7 @@ import type {
 	FutoshikiPuzzle,
 	FutoshikiSpec,
 } from "./futoshiki.types"
-import {generateFutoshikiPuzzle} from "./futoshiki.generator"
+import {generateFutoshiki} from "./futoshiki.generator"
 import {solveFutoshiki} from "./futoshiki.solver"
 import {GameFacade} from "../../core/pigame.facade"
 import type {CellDirection} from "../../core/types/game.types"
@@ -447,6 +447,6 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 	/** Hook: the generator of Futoshiki. */
 	protected override _generatePuzzle(config: FutoshikiConfig): FutoshikiPuzzle {
-		return generateFutoshikiPuzzle(this, config)
+		return generateFutoshiki(this._size, config)
 	}
 }

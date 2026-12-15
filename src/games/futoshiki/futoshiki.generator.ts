@@ -1,14 +1,14 @@
 import type {FutoshikiConfig, FutoshikiPuzzle} from "./futoshiki.types"
-import type {Futoshiki} from "./futoshiki"
 import {solveFutoshiki} from "./futoshiki.solver"
-import {forEach2D} from "../../helpers/grid"
+import {createGrid, forEach2D} from "../../helpers/grid"
 import type {Difficulty, RowCol} from "../../core/types/game.types"
-import {validateInteger} from "../../helpers/validate"
 import {shuffleWeighted} from "../../helpers/HelpersFunction"
-import {fillGrid} from "../../helpers/fillGrid"
+import {fillGrid} from "../../helpers/gridFillers/fillGrid"
+import {type GeneratorSolveResult, PuzzleGenerator} from "../../core/pigame.generator"
+
 
 /** A clue that is a displayed value. */
-interface GeneratorValueClue extends RowCol {
+interface FutoshikiValueClue extends RowCol {
 	/** The kind of clue: a value. */
 	type: 'value',
 	/** The displayed value. */
@@ -16,7 +16,7 @@ interface GeneratorValueClue extends RowCol {
 }
 
 /** A clue that is an inequality sign, on the right or below the cell. */
-interface GeneratorSignClue extends RowCol {
+interface FutoshikiSignClue extends RowCol {
 	/** The side of the cell where the sign is stored. */
 	type: 'right' | 'bottom',
 	/** The sign. */
@@ -24,7 +24,7 @@ interface GeneratorSignClue extends RowCol {
 }
 
 /** A clue of the puzzle: something displayed to the player, that the generator may hide. */
-type GeneratorClue = GeneratorValueClue | GeneratorSignClue
+type FutoshikiClue = FutoshikiValueClue | FutoshikiSignClue
 
 /**
  * Ready-made options for `Futoshiki.generate(size, config)`, one for each difficulty. Each preset is a
@@ -46,6 +46,7 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
 	expert: {maxGuesses: 2, minDifficulty: 2, clueWeight: {values: 3, signs: 1}}
 }
 
+
 /**
  * Generates a puzzle with exactly one solution.
  *
@@ -63,129 +64,94 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
  * of the last search that proved the puzzle unique, so it costs no extra search. When no attempt reaches the level,
  * the best one is given (the first of them when several are as good).
  *
- * @param futoshiki - an empty game of the wanted size; it is used to build the puzzles
+ * @param size - the size of the grid, from 3 to 9
  * @param config - the options given to the solver (`subsets`, `maxGuesses`) and to the generator
  * (`clueWeight`, `minDifficulty`, `maxAttempts`)
  * @returns the generated puzzle: the first one, or the best one when `minDifficulty` is given
  * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
  */
-export function generateFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle {
-	const difficulty = validateInteger(config?.minDifficulty ?? 0, 0, 6, 'difficulty')
-	const maxAttempts = validateInteger(config?.maxAttempts ?? 10, 1, 20, 'attempts')
-
-	let generated = generateOneFutoshikiPuzzle(futoshiki, config)
-	let counter = 1
-
-	let bestRating = generated.rating
-	let bestPuzzle: FutoshikiPuzzle = generated.puzzle
-
-	while (generated.rating < difficulty) {
-		if (counter >= maxAttempts) break
-
-		generated = generateOneFutoshikiPuzzle(futoshiki, config)
-
-		if (generated.rating > bestRating) {
-			bestRating = generated.rating
-			bestPuzzle = generated.puzzle
-		}
-
-		counter++
-	}
-
-	return bestPuzzle
+export function generateFutoshiki(size: number, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle {
+	return new FutoshikiGenerator().generate(size, config)
 }
 
-
 /**
- * Generates one puzzle, and rates it.
- *
- * @param futoshiki - an empty game of the wanted size
- * @param config - the options given to the solver and to the generator
- * @returns the puzzle, and its rating (the one of the last search that proved the puzzle unique)
+ * The generator of Futoshiki (see `PuzzleGenerator`). The working data are a `FutoshikiPuzzle`: hiding a clue
+ * writes `null` in its `givens` or in its `inequalities`.
  */
-function generateOneFutoshikiPuzzle(futoshiki: Futoshiki, config?: Partial<FutoshikiConfig>) {
-	const size = futoshiki.size
-	let rating = 0
-
-	const {clues} = buildClues(size)
-
-	clues.forEach(clue => {
-		if (clue.type === 'value') {
-			futoshiki.setGiven(clue.row, clue.col, clue.value)
-		} else {
-			futoshiki.setSign(clue.row, clue.col, clue.value, clue.type)
-		}
-	})
-
-	// Shuffle the clues: the higher the weight, the earlier the clue is tried, so the more likely it is hidden.
-	const valuesClue = config?.clueWeight?.values ?? 3
-	const signsClue = config?.clueWeight?.signs ?? 1
-	const shuffledClues = shuffleWeighted<GeneratorClue>(
-		clues,
-		item => item.type === 'value' ? valuesClue : signsClue
-	)
-
-
-	// Hide the clues one by one, and put a clue back when the solution is not unique anymore.
-	shuffledClues.forEach((clue) => {
-		const {row, col} = clue
-
-		// Remove the clue from the puzzle
-		if (clue.type === 'value') {
-			futoshiki.setGiven(row, col, null)
-		} else {
-			futoshiki.setSign(row, col, null, clue.type)
+class FutoshikiGenerator extends PuzzleGenerator<FutoshikiClue, FutoshikiPuzzle, FutoshikiPuzzle, FutoshikiConfig> {
+	/** Builds a random complete grid, and the clues: every value, and the sign between every pair of neighbour cells. */
+	protected override _buildState(size: number): { clues: FutoshikiClue[]; state: FutoshikiPuzzle } {
+		const givens = fillGrid(size)
+		const state: FutoshikiPuzzle = {
+			givens,
+			inequalities: {
+				right: createGrid(size, () => null),
+				bottom: createGrid(size, () => null)
+			},
+			size
 		}
 
-		// Check if the puzzle is solvable
-		const result = solveFutoshiki(futoshiki.toPuzzle(), config)
+		const clues: FutoshikiClue[] = []
 
-		if (result.unique) {
-			rating = result.difficultyRating ?? 0
-		} else {
-			// Restore the clue
-			if (clue.type === 'value') {
-				futoshiki.setGiven(row, col, clue.value)
-			} else {
-				futoshiki.setSign(row, col, clue.value, clue.type)
+		forEach2D(givens, (value, row, col) => {
+			clues.push({row, col, value, type: 'value'})
+
+			if (col < size - 1) {
+				const sign = givens[row][col] > givens[row][col + 1] ? '>' : '<'
+				state.inequalities.right[row][col] = sign
+				clues.push({row, col, value: sign, type: 'right'})
 			}
-		}
-	})
 
-	return {puzzle: futoshiki.toPuzzle(), rating}
-}
-
-/**
- * Builds a random complete grid and the list of all its clues: every value, and the sign
- * between every pair of neighbour cells.
- *
- * @param size - the size of the grid
- * @returns the complete grid (not used by the caller) and its clues
- */
-function buildClues(size: number): { grid: number[][], clues: GeneratorClue[] } {
-	const grid = fillGrid(size)
-
-	const clues: GeneratorClue[] = []
-	forEach2D(grid, (value, row, col) => {
-		clues.push({
-			row, col, value,
-			type: 'value'
+			if (row < size - 1) {
+				const sign = givens[row][col] > givens[row + 1][col] ? '>' : '<'
+				state.inequalities.bottom[row][col] = sign
+				clues.push({
+					row, col, value: sign,
+					type: 'bottom'
+				})
+			}
 		})
 
-		if (col < size - 1) {
-			clues.push({
-				row, col, value: grid[row][col] > grid[row][col + 1] ? '>' : '<',
-				type: 'right'
-			})
-		}
 
-		if (row < size - 1) {
-			clues.push({
-				row, col, value: grid[row][col] > grid[row + 1][col] ? '>' : '<',
-				type: 'bottom'
-			})
-		}
-	})
+		return {clues, state}
+	}
 
-	return {grid, clues}
+	/** Shuffles by weight: the higher the weight of a kind of clue (`clueWeight`), the earlier it is tried. */
+	protected override _shuffle(clues: FutoshikiClue[], config?: Partial<FutoshikiConfig>): FutoshikiClue[] {
+		const valuesClue = config?.clueWeight?.values ?? 3
+		const signsClue = config?.clueWeight?.signs ?? 1
+
+		return shuffleWeighted<FutoshikiClue>(
+			clues,
+			item => item.type === 'value' ? valuesClue : signsClue
+		)
+	}
+
+	/** Hides a value, or a sign. */
+	protected override _hide(state: FutoshikiPuzzle, clue: FutoshikiClue) {
+		const {row, col} = clue
+		// Remove the clue from the puzzle
+		if (clue.type === 'value') {
+			state.givens[row][col] = null
+		} else {
+			state.inequalities[clue.type][row][col] = null
+		}
+	}
+
+	/** Puts a value, or a sign, back. */
+	protected override _restore(state: FutoshikiPuzzle, clue: FutoshikiClue) {
+		const {row, col} = clue
+		// Put the clue back in the puzzle
+		if (clue.type === 'value') {
+			state.givens[row][col] = clue.value
+		} else {
+			state.inequalities[clue.type][row][col] = clue.value
+		}
+	}
+
+	/** Solves the puzzle with `solveFutoshiki`, which neither changes the puzzle nor keeps it. */
+	protected override _solve(puzzle: FutoshikiPuzzle, config: Partial<FutoshikiConfig>): GeneratorSolveResult {
+		return solveFutoshiki(puzzle, config)
+	}
 }
+

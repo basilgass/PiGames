@@ -1,5 +1,5 @@
-import {validateSize} from "./validate"
-import {bits} from "./bits"
+import {validateSize} from "../validate"
+import {bits} from "../bits"
 
 /**
  * Builds a random Latin square: a grid where each value from 1 to `size` appears exactly once in every row and every

@@ -1,5 +1,5 @@
 import type {TakuzuCell, TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle, TakuzuSpec} from "./takuzu.types"
-import {generatorTakuzuPuzzle} from "./takuzu.generator"
+import {generateTakuzu} from "./takuzu.generator"
 import {solveTakuzu} from "./takuzu.solver"
 import {GameFacade} from "../../core/pigame.facade"
 import {forEach2D, getNeighbours, map2D} from "../../helpers/grid"
@@ -242,6 +242,6 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 
 	/** Hook: the generator of Takuzu. */
 	protected override _generatePuzzle(config: TakuzuConfig): TakuzuPuzzle {
-		return generatorTakuzuPuzzle(this, config)
+		return generateTakuzu(this._size, config)
 	}
 }

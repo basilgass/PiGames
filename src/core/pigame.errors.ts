@@ -22,6 +22,6 @@ export class UnsolvableError extends Error {
  * Raised by the generator of Takuzu when it cannot fill a grid at random: too many attempts ended in a dead end.
  * The generator catches it and starts again with a new grid.
  */
-export class RandomFillAttemps extends Error {
+export class RandomFillAttempts extends Error {
 
 }
