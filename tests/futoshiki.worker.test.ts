@@ -14,7 +14,7 @@ import type {FutoshikiConfig, FutoshikiPuzzle} from "../src/games/futoshiki/futo
  *   worker -> main thread : {id, puzzle} or {id, error}
  */
 
-type Request = { id: number, size: number, config?: Partial<FutoshikiConfig> }
+interface Request { id: number, size: number, config?: Partial<FutoshikiConfig> }
 type Response = { id: number, puzzle: FutoshikiPuzzle } | { id: number, error: string }
 
 /** What the worker does with a message: the same lines as in the recipe. */

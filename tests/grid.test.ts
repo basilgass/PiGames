@@ -499,8 +499,8 @@ describe('forEachInOrthogonal', () => {
     })
 
     test('throws for a row outside the grid', () => {
-        expect(() => forEachInOrthogonal(grid, 3, 0, () => {})).toThrow()
-        expect(() => forEachInOrthogonal(grid, -1, 0, () => {})).toThrow()
+        expect(() => forEachInOrthogonal(grid, 3, 0, () => undefined)).toThrow()
+        expect(() => forEachInOrthogonal(grid, -1, 0, () => undefined)).toThrow()
     })
 })
 

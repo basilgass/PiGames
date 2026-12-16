@@ -556,7 +556,7 @@ describe('events - the changes cannot be altered', () => {
     })
 
     test('what a listener does to the event does not reach the other listeners', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.onChange(event => {
             const changes = userEvent(event).changes as RecordItem[]
@@ -571,7 +571,7 @@ describe('events - the changes cannot be altered', () => {
     })
 
     test('what a listener does to the event does not reach the history', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.onChange(event => {
             for (const change of userEvent(event).changes) (change as RecordItem).prevValue = 3
@@ -599,7 +599,7 @@ describe('events - the changes cannot be altered', () => {
 
 describe('events - a listener that fails', () => {
     test('does not stop the other listeners, and the error is written', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         const failure = new Error('the listener is broken')
         game.onChange(() => {
@@ -614,7 +614,7 @@ describe('events - a listener that fails', () => {
     })
 
     test('does not stop the game: the move is made and kept', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.onChange(() => {
             throw new Error('broken')
@@ -627,7 +627,7 @@ describe('events - a listener that fails', () => {
     })
 
     test('does not stop undo and redo', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.setUserValue(2, 1, 1)
         game.onChange(() => {
@@ -640,7 +640,7 @@ describe('events - a listener that fails', () => {
     })
 
     test('does not stop the replacement of the game', () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.onChange(() => {
             throw new Error('broken')
@@ -651,7 +651,7 @@ describe('events - a listener that fails', () => {
     })
 
     test('every failure is written', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const game = partial()
         game.onChange(() => {
             throw new Error('first')
