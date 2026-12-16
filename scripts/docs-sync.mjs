@@ -79,6 +79,7 @@ const PARAGRAPH = '\u0002'
  */
 function cell(text) {
     return (text ?? '')
+        .replace(/\r\n/g, '\n')
         .replace(/\{@link\s+([^}\s]+)(?:\s+[^}]*)?\}/g, '`$1`')
         .replace(/\n[ \t]*\n/g, PARAGRAPH)
         .replace(/\s*\n\s*-\s+/g, ITEM)
