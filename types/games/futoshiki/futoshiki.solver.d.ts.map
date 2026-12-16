@@ -1,0 +1,1 @@
+{"version":3,"file":"futoshiki.solver.d.ts","sourceRoot":"","sources":["../../../src/games/futoshiki/futoshiki.solver.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EACX,eAAe,EACf,2BAA2B,EAE3B,eAAe,EACf,MAAM,mBAAmB,CAAA;AAG1B,OAAO,KAAK,EAAa,YAAY,EAAC,MAAM,+BAA+B,CAAA;AAsC3E,wBAAgB,cAAc,CAAC,MAAM,EAAE,eAAe,EAAE,MAAM,CAAC,EAAE,OAAO,CAAC,eAAe,CAAC,GAAG,YAAY,CAAC,2BAA2B,CAAC,CAEpI"}

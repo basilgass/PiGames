@@ -1,0 +1,1 @@
+{"version":3,"file":"pigame.errors.d.ts","sourceRoot":"","sources":["../../src/core/pigame.errors.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAC,MAAM,EAAC,MAAM,oBAAoB,CAAA;AAM9C,qBAAa,eAAgB,SAAQ,KAAK;IAEhC,OAAO,EAAE,MAAM,CAAA;IAEf,KAAK,EAAE,MAAM,CAAA;gBAGV,KAAK,EAAE,MAAM;CAKzB;AAMD,qBAAa,kBAAmB,SAAQ,KAAK;CAE5C"}
