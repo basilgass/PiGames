@@ -1,7 +1,74 @@
-import type {CellDirection, GridSize} from "../core/types/game.types"
+import type {CellDiagonalDirection, CellDirection, GridSize, RowCol} from "../core/types/game.types"
+import {bits} from "./bits"
 
 /** A grid that a function reads and does not change: an array of rows, each row an array of values. */
 type ReadonlyGrid<T> = readonly (readonly T[])[]
+
+// ---------------------------------------------------------------------------
+// Building and checking a grid
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a grid, with the value that a function gives for every cell. The grid is not always a square: it has
+ * `size.rows` rows of `size.cols` cells, and the cells are made row by row, from the top left.
+ *
+ * @param size - the number of rows and of columns
+ * @param callback - receives the row and the column, and gives the value of the cell
+ * @returns the new grid
+ */
+export function createGrid<T>(size: GridSize, callback: (row: number, col: number) => T): T[][] {
+	const arr: T[][] = []
+	for (let row = 0; row < size.rows; row++) {
+		const line: T[] = []
+		for (let col = 0; col < size.cols; col++) {
+			line.push(callback(row, col))
+		}
+		arr.push(line)
+	}
+	return arr
+}
+
+/**
+ * Tells if a value is a square grid: an array of `size` rows, each row an array of `size` items. The content of the
+ * cells is not checked. It is meant for data that come from outside, so a value that is not an array is accepted as
+ * a parameter and answers false. For a grid that is not a square, see `isGridOfSize`.
+ *
+ * @param grid - the value to check
+ * @param targetSize - the size that the grid must have; 0 or nothing (the default) accepts any size
+ * @returns true when the grid is square, and has the size asked
+ */
+export function isGridSquare(grid: unknown[][], targetSize?: number) {
+	if (!Array.isArray(grid)) return false
+
+	const size = (targetSize !== undefined && targetSize > 0)
+		? targetSize
+		: grid.length
+
+	return isGridOfSize(grid, size, size)
+}
+
+/**
+ * Tells if a value is a grid of `rows` rows, each row an array of `cols` items. The rows and the columns are not
+ * interchangeable, and the content of the cells is not checked. It is meant for data that come from outside, so a
+ * value that is not an array is accepted as a parameter and answers false. A grid with no row has no column to
+ * check: it is a grid of 0 rows, whatever `cols` is.
+ *
+ * @param grid - the value to check
+ * @param rows - the number of rows that the grid must have
+ * @param cols - the number of items that every row must have
+ * @returns true when the grid has the rows and the columns asked
+ */
+export function isGridOfSize(grid: unknown[][], rows: number, cols: number) {
+	if (!Array.isArray(grid)) return false
+
+	if (rows !== grid.length) return false
+
+	return grid.every(row => Array.isArray(row) && row.length === cols)
+}
+
+// ---------------------------------------------------------------------------
+// Walking the grid
+// ---------------------------------------------------------------------------
 
 /**
  * Calls a function for every cell of a grid, by row then by column.
@@ -21,24 +88,6 @@ export function forEach2D<T>(
 }
 
 /**
- * Calls a function for every cell of one column, from top to bottom.
- *
- * @param grid - the grid
- * @param col - the column
- * @param callback - receives the value, the row, the column and the grid
- * @throws Error if the column does not exist
- */
-export function forEachInColumn<T>(
-	grid: ReadonlyGrid<T>,
-	col: number,
-	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void): void {
-	for (let row = 0; row < grid.length; row++) {
-		if (grid[row][col] === undefined) throw new Error(`The col ( ${col} ) is in the correct range.`)
-		callback(grid[row][col], row, col, grid)
-	}
-}
-
-/**
  * Calls a function for every cell of one row, from left to right.
  *
  * @param grid - the grid
@@ -53,6 +102,24 @@ export function forEachInRow<T>(
 
 	if (grid[row] === undefined) throw new Error(`The row ( ${row} ) is in the correct range.`)
 	for (let col = 0; col < grid[row].length; col++) {
+		callback(grid[row][col], row, col, grid)
+	}
+}
+
+/**
+ * Calls a function for every cell of one column, from top to bottom.
+ *
+ * @param grid - the grid
+ * @param col - the column
+ * @param callback - receives the value, the row, the column and the grid
+ * @throws Error if the column does not exist
+ */
+export function forEachInColumn<T>(
+	grid: ReadonlyGrid<T>,
+	col: number,
+	callback: (value: T, row: number, col: number, grid: ReadonlyGrid<T>) => void): void {
+	for (let row = 0; row < grid.length; row++) {
+		if (grid[row][col] === undefined) throw new Error(`The col ( ${col} ) is in the correct range.`)
 		callback(grid[row][col], row, col, grid)
 	}
 }
@@ -136,26 +203,6 @@ export function filter2D<T>(
 }
 
 /**
- * Builds a grid, with the value that a function gives for every cell. The grid is not always a square: it has
- * `size.rows` rows of `size.cols` cells, and the cells are made row by row, from the top left.
- *
- * @param size - the number of rows and of columns
- * @param callback - receives the row and the column, and gives the value of the cell
- * @returns the new grid
- */
-export function createGrid<T>(size: GridSize, callback: (row: number, col: number) => T): T[][] {
-	const arr: T[][] = []
-	for (let row = 0; row < size.rows; row++) {
-		const line: T[] = []
-		for (let col = 0; col < size.cols; col++) {
-			line.push(callback(row, col))
-		}
-		arr.push(line)
-	}
-	return arr
-}
-
-/**
  * Tells if a function accepts every cell of a grid. The search stops at the first cell that is refused.
  *
  * @param grid - the grid
@@ -196,6 +243,26 @@ export function some2D<T>(
 	return false
 }
 
+// ---------------------------------------------------------------------------
+// Reading a cell, and the cells of its row and column
+// ---------------------------------------------------------------------------
+
+/**
+ * Reads a cell of a grid of numbers, without throwing for a negative row or column.
+ *
+ * @param grid - the grid
+ * @param row - the row
+ * @param col - the column
+ * @returns the value, or `null` when the row or the column is negative
+ * @throws TypeError if the row is beyond the last row of the grid; a column beyond the last one gives `undefined`
+ */
+export function getCell(grid: number[][], row: number, col: number) {
+	if (row < 0) return null
+	if (col < 0) return null
+
+	return grid[row][col]
+}
+
 /**
  * Gives the values of the cells that are in the same column or in the same row as a cell: first the column, from top
  * to bottom, then the row, from left to right.
@@ -230,6 +297,10 @@ export function getOrthogonals<T>(
 	return arr
 }
 
+// ---------------------------------------------------------------------------
+// The neighbours of a cell
+// ---------------------------------------------------------------------------
+
 /** The neighbours of a cell, on its four sides; `null` where the cell is on the edge of the grid. */
 export interface GridCellAdjacent<T> {
 	/** The value above the cell. */
@@ -260,76 +331,55 @@ export function getAdjacentCells<T>(grid: ReadonlyGrid<T>, row: number, col: num
 	}
 }
 
-/**
- * Tells if a value is a square grid: an array of `size` rows, each row an array of `size` items. The content of the
- * cells is not checked. It is meant for data that come from outside, so a value that is not an array is accepted as
- * a parameter and answers false. For a grid that is not a square, see `isGridOfSize`.
- *
- * @param grid - the value to check
- * @param targetSize - the size that the grid must have; 0 or nothing (the default) accepts any size
- * @returns true when the grid is square, and has the size asked
- */
-export function isGridSquare(grid: unknown[][], targetSize?: number) {
-	if (!Array.isArray(grid)) return false
-
-	const size = (targetSize !== undefined && targetSize > 0)
-		? targetSize
-		: grid.length
-
-	return isGridOfSize(grid, size, size)
+/** The neighbours of a cell, on its four corners; `null` where the cell is on the edge of the grid. */
+export interface GridCellDiagonal<T> {
+	/** The value above and on the left of the cell. */
+	topLeft: T | null
+	/** The value above and on the right of the cell. */
+	topRight: T | null
+	/** The value below and on the left of the cell. */
+	bottomLeft: T | null
+	/** The value below and on the right of the cell. */
+	bottomRight: T | null
 }
 
 /**
- * Tells if a value is a grid of `rows` rows, each row an array of `cols` items. The rows and the columns are not
- * interchangeable, and the content of the cells is not checked. It is meant for data that come from outside, so a
- * value that is not an array is accepted as a parameter and answers false. A grid with no row has no column to
- * check: it is a grid of 0 rows, whatever `cols` is.
- *
- * @param grid - the value to check
- * @param rows - the number of rows that the grid must have
- * @param cols - the number of items that every row must have
- * @returns true when the grid has the rows and the columns asked
- */
-export function isGridOfSize(grid: unknown[][], rows: number, cols: number) {
-	if (!Array.isArray(grid)) return false
-
-	if (rows !== grid.length) return false
-
-	return grid.every(row => Array.isArray(row) && row.length === cols)
-}
-
-/**
- * Reads a cell of a grid of numbers, without throwing for a negative row or column.
- *
- * @param grid - the grid
- * @param row - the row
- * @param col - the column
- * @returns the value, or `null` when the row or the column is negative
- */
-export function getCell(grid: number[][], row: number, col: number) {
-	if (row < 0) return null
-	if (col < 0) return null
-
-	return grid[row][col]
-}
-
-/**
- * Gives the cells that follow a cell in a direction: the nearest one first.
+ * Gives the neighbours of a cell, at a distance, on the four diagonals.
  *
  * @param grid - the grid
  * @param row - the row of the cell
  * @param col - the column of the cell
- * @param direction - the side
+ * @param offset - the distance, in rows and in columns: 1 for the cells that touch it by a corner (the default)
+ * @returns the value on each diagonal, or `null` when that place is outside the grid
+ */
+export function getDiagonalCells<T>(grid: ReadonlyGrid<T>, row: number, col: number, offset = 1): GridCellDiagonal<T> {
+	return {
+		topLeft: grid[row - offset]?.[col - offset] ?? null,
+		topRight: grid[row - offset]?.[col + offset] ?? null,
+		bottomLeft: grid[row + offset]?.[col - offset] ?? null,
+		bottomRight: grid[row + offset]?.[col + offset] ?? null
+	}
+}
+
+/**
+ * Gives the cells that follow a cell in a direction: the nearest one first. The direction is a side (`top`, `bottom`,
+ * `left`, `right`) or a diagonal (`top-left`, `top-right`, `bottom-left`, `bottom-right`), which goes one row and
+ * one column further at every step.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param direction - the side or the diagonal
  * @param maxNeighbours - how many cells to give at most; 2 by default
  * @returns the cells that are inside the grid, in the order of the walk (fewer than `maxNeighbours` near an edge)
  */
-export function getNeighbours<T>(grid: T[][], row: number, col: number, direction: CellDirection, maxNeighbours = 2): T[] {
+export function getNeighbours<T>(grid: T[][], row: number, col: number, direction: CellDirection | CellDiagonalDirection, maxNeighbours = 2): T[] {
 
 	const dx = direction === 'top' || direction === 'bottom' ? 0 : 1
 	const dy = direction === 'right' || direction === 'left' ? 0 : 1
 
-	const signX = direction === 'right' ? 1 : -1
-	const signY = direction === 'bottom' ? 1 : -1
+	const signX = direction.includes('right') ? 1 : -1
+	const signY = direction.includes('bottom') ? 1 : -1
 
 	const cells: T[] = []
 
@@ -340,6 +390,96 @@ export function getNeighbours<T>(grid: T[][], row: number, col: number, directio
 			row1 >= 0 && row1 < grid.length &&
 			col1 >= 0 && col1 < grid[row1].length
 		) cells.push(grid[row1][col1])
+	}
+
+	return cells
+}
+
+/**
+ * Gives the values of the cells that touch a cell as a bit mask (see `bits`): the cell itself is not in it, and the
+ * cells without a value (or outside the grid) add nothing. A value that is in several neighbours is in the mask once.
+ *
+ * @param grid - the grid
+ * @param row - the row of the cell
+ * @param col - the column of the cell
+ * @param getValue - gives the value of a cell, from 0 to 30, or `null` when it has none
+ * @param withDiagonals - true to count the four corners too (eight neighbours); false (the default) for the four sides
+ * @returns the mask of the values of the neighbours
+ */
+export function getNeighboursMask<T>(grid: T[][], row: number, col: number, getValue: (cell: T) => number | null, withDiagonals = false): number {
+	let mask = 0
+
+	const neighbours: (T|null)[] = Object.values(getAdjacentCells(grid, row, col))
+	if(withDiagonals) neighbours.push(...Object.values(getDiagonalCells(grid, row, col)))
+
+	neighbours
+		.map(cell => cell === null ? null : getValue(cell))
+		.filter(cell => cell !== null)
+		.forEach(value => mask = bits.add(mask, value))
+
+	return mask
+}
+
+// ---------------------------------------------------------------------------
+// Cells that are connected
+// ---------------------------------------------------------------------------
+
+/**
+ * Gives the cells that are connected to a cell: the ones that can be reached by going from a cell to the next one on
+ * one of its four sides (top, bottom, left, right; the diagonals do not connect), through cells that match the first one.
+ *
+ * The grid is read as it comes: it must be rectangular, and the cell must be inside it.
+ *
+ * @param grid - the grid
+ * @param row - the row of the first cell
+ * @param col - the column of the first cell
+ * @param matches - tells if a cell can be crossed: receives its value and the value of the first cell; equality (`===`)
+ * by default
+ * @returns the cells, the first cell included (and first), each one once; the order of the others is not guaranteed
+ */
+export function getConnectedCells<T>(
+	grid: T[][],
+	row: number, col: number,
+	matches = (value: T, target: T) => value === target
+): RowCol[] {
+	const target = grid[row][col]
+	const cells: RowCol[] = [{row, col}]
+
+	const stack: RowCol[] = [{row, col}]
+	const cols = grid[0].length
+	const visited = new Array<boolean>(grid.length * cols).fill(false)
+	const toIndex = (r: number, c: number) => r * cols + c
+
+	const pushIfSameValue = (r: number, c: number) => {
+		if (
+			r >= 0 && r < grid.length &&
+			c >= 0 && c < grid[r].length
+		) {
+			const value = grid[r][c]
+			const index = toIndex(r, c)
+
+			if (visited[index]) return
+
+			if (matches(value, target)) {
+				stack.push({row: r, col: c})
+				cells.push({row: r, col: c})
+				visited[index] = true
+			}
+		}
+	}
+
+	visited[toIndex(row, col)] = true
+	while (stack.length > 0) {
+		const cell = stack.pop()!
+
+		// Top
+		pushIfSameValue(cell.row - 1, cell.col)
+		// Bottom
+		pushIfSameValue(cell.row + 1, cell.col)
+		// Left
+		pushIfSameValue(cell.row, cell.col - 1)
+		// Right
+		pushIfSameValue(cell.row, cell.col + 1)
 	}
 
 	return cells

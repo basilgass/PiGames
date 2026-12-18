@@ -5,6 +5,7 @@ import {GameFacade} from "../../core/game.facade"
 import {forEach2D, getNeighbours, map2D} from "../../helpers/grid"
 import type {SolverResult} from "../../core/types/solver.types"
 import type {GridSize} from "../../core/types/game.types"
+import {withPosition} from "../../core/game.errors"
 
 /**
  * A Takuzu game (binary puzzle): a grid of 0 and 1 where every row and every column holds as many 0 as 1, no three equal
@@ -135,14 +136,7 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		}
 
 		// Collect the cells.
-		const cells: TakuzuCell[] = []
-		forEach2D(this._cells, (cell) => {
-			if (this.hasContradiction(cell)) {
-				cells.push(cell)
-			}
-		})
-
-		return cells
+		return this.getContradictionCells()
 	}
 
 	// ---------------------------------------------------------------------------
@@ -192,7 +186,7 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 	 * @throws Error if `bigHoles` is not a boolean
 	 */
 	protected override _validateExtraConfig(config: Partial<TakuzuConfig>): Partial<TakuzuConfig> {
-		let cfg: Partial<TakuzuConfig> = {
+		const cfg: Partial<TakuzuConfig> = {
 			bigHoles: true
 		}
 
@@ -232,11 +226,14 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		const size = grid.length
 
 		const validatedGrid = map2D(grid, (value, row, col) => {
-			if (value === '0' || value === 'o' || value === 'O') return 0
-			if (value === '1' || value === 'x' || value === 'X') return 1
-			if (value === '_' || value === ' ') return null
+			return withPosition(row, col, ()=>{
+				if (value === '0' || value === 'o' || value === 'O') return 0
+				if (value === '1' || value === 'x' || value === 'X') return 1
+				if (value === '_' || value === ' ') return null
 
-			throw new Error(`Line ${row + 1}, column ${col + 1} : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
+				throw new Error(`A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
+			})
+
 		})
 
 		return {rows: size, cols: size, givens: validatedGrid}

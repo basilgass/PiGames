@@ -744,6 +744,24 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return Object.values(cell.contradiction).some(Boolean)
 	}
 
+	/**
+	 * Gives the cells that have a contradiction, whatever its kind: the ones that the last call of `validateUserValues`
+	 * flagged. Nothing is checked again, so the answer is empty until the game was validated, and it can be late after
+	 * a move of the player.
+	 *
+	 * @returns the cells, row by row; the cells are the ones of the game
+	 */
+	getContradictionCells(): Spec['cell'][] {
+		const cells: Spec['cell'][] = []
+		forEach2D(this._cells, (cell) => {
+			if (this.hasContradiction(cell)) {
+				cells.push(cell)
+			}
+		})
+
+		return cells
+	}
+
 	// ---------------------------------------------------------------------------
 	// Editing the puzzle
 	// ---------------------------------------------------------------------------

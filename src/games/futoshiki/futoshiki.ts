@@ -13,6 +13,7 @@ import type {CellDirection, GridSize} from "../../core/types/game.types"
 import {validateCoordinates, validateInteger} from "../../helpers/validate"
 import type {SolverResult} from "../../core/types/solver.types"
 import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, map2D} from "../../helpers/grid"
+import {withPosition} from "../../core/game.errors"
 
 /**
  * A Futoshiki game: a grid of cells, with displayed values (givens), inequality signs
@@ -153,14 +154,7 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 			this.#checkInequality(cell)
 		})
 
-		const cells: FutoshikiCell[] = []
-		forEach2D(this._cells, (cell) => {
-			if (this.hasContradiction(cell)) {
-				cells.push(cell)
-			}
-		})
-
-		return cells
+		return this.getContradictionCells()
 	}
 
 	/**
@@ -375,9 +369,12 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 		// intersections must be empty.
 		forEach2D(parsedGrid, (value, row, col) => {
-			if (row % 2 === 1 && col % 2 === 1 && value !== ' ') {
-				throw new Error(`Line ${row + 1}, column ${col + 1} : No sign at intersection`, {cause: new Error('No sign at intersection')})
-			}
+			withPosition(row, col, ()=>{
+				if (row % 2 === 1 && col % 2 === 1 && value !== ' ') {
+					throw new Error(`No sign at intersection`)
+				}
+			})
+
 		})
 
 		const toValue = (value: string): number | null => {
@@ -406,25 +403,16 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 			throw new Error("Inequality sign must be '<', '>' or ' ' (empty space)")
 		}
 
-		const at = <T>(row: number, col: number, read: () => T): T => {
-			try {
-				return read()
-			} catch (e) {
-				const reason = e instanceof Error ? e.message : String(e)
-				throw new Error(`Line ${row}, column ${col} : ${reason}`, {cause: e})
-			}
-		}
-
 		const gSize = {rows: size, cols: size}
 		const givens: (number | null)[][] = createGrid(gSize, (row, col) =>
-			at(row * 2 + 1, col * 2 + 1, () => toValue(parsedGrid[row * 2][col * 2])
-			))
+			withPosition(row * 2, col * 2, () => toValue(parsedGrid[row * 2][col * 2]))
+		)
 		const bottom: FutoshikiInequalityType[][] = createGrid(gSize, (row, col) =>
-			at(row * 2 + 2, col * 2 + 1, () => toSign(parsedGrid[row * 2 + 1]?.[col * 2], 'bottom')
-			))
+			withPosition(row * 2 + 1, col * 2, () => toSign(parsedGrid[row * 2 + 1]?.[col * 2], 'bottom'))
+		)
 		const right: FutoshikiInequalityType[][] = createGrid(gSize, (row, col) =>
-			at(row * 2 + 1, col * 2 + 2, () => toSign(parsedGrid[row * 2]?.[col * 2 + 1], 'right')
-			))
+			withPosition(row * 2, col * 2 + 1, () => toSign(parsedGrid[row * 2]?.[col * 2 + 1], 'right'))
+		)
 
 		return {rows: size, cols: size, givens, inequalities: {right, bottom}}
 	}

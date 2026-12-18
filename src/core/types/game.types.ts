@@ -35,6 +35,8 @@ export interface RowColValue {
 
 /** A side of a cell. */
 export type CellDirection = "top" | "bottom" | "left" | "right"
+/** A corner of a cell: the diagonal that goes from a cell to the one that touches it by a corner. */
+export type CellDiagonalDirection = "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
 /**
  * What a cell has in every game: its place, the displayed value, the value and the notes of the player, and the
