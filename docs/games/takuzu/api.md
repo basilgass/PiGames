@@ -21,9 +21,9 @@ A Takuzu grid is filled with `0` and `1`, so that:
 ## Overview
 
 - `Takuzu` holds **the state of a game**: a grid of cells, with the displayed values (`given`), the values entered by the player (`userValue`) and the player's notes (`userCandidates`).
-- Rows and columns start at **0**. The size of a grid is an **even number from 4 to 20**. A value is `0` or `1`, and an empty cell is `null`.
+- Rows and columns start at **0**. The grid is a **square**, with an **even number of rows from 4 to 20** and as many columns. The size is given as a number (`8`) or as `{rows: 8, cols: 8}`; a grid that is not a square is refused. A value is `0` or `1`, and an empty cell is `null`.
 - The facade draws nothing. It keeps the history of the player's moves (`undo`, `redo`) and **tells the interface** when something changes (`onChange`).
-- A new game is **empty** (size 0): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
+- A new game is **empty** (0 rows and 0 columns): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
 - Most of the writing methods return the game (`this`) and can be chained.
 
 ## Quick start
@@ -31,7 +31,8 @@ A Takuzu grid is filled with `0` and `1`, so that:
 ```ts
 const game = new Takuzu().generate(8)   // an 8x8 puzzle with one solution
 
-game.size                      // 8
+game.rows                      // 8
+game.getSize()                 // {rows: 8, cols: 8}
 game.grid[0][0].given          // 0, 1, or null when the value is hidden
 
 game.setUserValue(1, 2, 1)     // the player writes 1 (refused on a cell of the puzzle)
@@ -121,7 +122,7 @@ Before loading data that comes from outside (a file, a link, the network), these
 
 <!--@include: ../futoshiki/_generated/members-Takuzu-validation-of-the-data.md-->
 
-A value must be `null` (empty), `0` or `1`: a decimal number, `NaN`, `2` or a text is refused. The size must be even, from 4 to 20.
+A value must be `null` (empty), `0` or `1`: a decimal number, `NaN`, `2` or a text is refused. The grid must be a square with an even size, from 4 to 20.
 
 ### Reading the grid
 
@@ -194,7 +195,7 @@ The events are the same as in Futoshiki: a `user` event after a move (`edit`, `u
 
 ## Generating a puzzle
 
-`new Takuzu().generate(size, config)` gives `config` to the solver, which is called for every clue that the generator tries to hide. Every option is optional.
+`new Takuzu().generate(size, config)` (`size` is a number or `{rows, cols}`) gives `config` to the solver, which is called for every clue that the generator tries to hide. Every option is optional.
 
 <!--@include: ../futoshiki/_generated/fields-TakuzuConfig.md-->
 
@@ -287,7 +288,7 @@ The cells of `result.ambiguousCells` have a `value` that is a **mask of candidat
 
 | Case | Error |
 |---|---|
-| size out of 4 to 20, or odd | `RangeError` |
+| size out of 4 to 20, odd, or a grid that is not a square (`rows` different from `cols`) | `RangeError` |
 | row, column or value out of the limits (`setGiven`, `setUserValue`, `setUserCandidates`, `getRow`...): a value other than `0`, `1` or `null`, a decimal number, `NaN`, or `null` in a list of notes | `RangeError` |
 | an entry on a cell of the puzzle | `Error` |
 | invalid text for `parse` | `Error`, with the row and the column of the character in the message (starting at 0); the game is not changed |

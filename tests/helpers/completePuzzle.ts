@@ -11,7 +11,8 @@ export function completePuzzle(size: number): FutoshikiPuzzle {
     const sign = (a: number, b: number): FutoshikiInequalityType => a > b ? '>' : '<'
 
     return {
-        size,
+        rows: size,
+        cols: size,
         givens: grid.map(row => [...row]),
         inequalities: {
             right: grid.map((row, r) => row.map((value, c) => c < size - 1 ? sign(value, grid[r][c + 1]) : null)),

@@ -20,7 +20,7 @@ describe('Takuzu.generate - the game', () => {
         const t = new Takuzu()
 
         expect(t.generate(4)).toBe(t)
-        expect(t.size).toBe(4)
+        expect(t.getSize()).toEqual({rows: 4, cols: 4})
         expect(t.grid).toHaveLength(4)
     })
 
@@ -29,7 +29,7 @@ describe('Takuzu.generate - the game', () => {
 
         t.generate(4)
 
-        expect(t.size).toBe(4)
+        expect(t.getSize()).toEqual({rows: 4, cols: 4})
         expect(t.grid.flat().every(cell => cell.userValue === null)).toBe(true)
     })
 
@@ -41,7 +41,7 @@ describe('Takuzu.generate - the game', () => {
         t.generate(4)
 
         expect(listener).toHaveBeenCalledTimes(1)
-        expect(listener).toHaveBeenCalledWith({type: 'grid', size: 4})
+        expect(listener).toHaveBeenCalledWith({type: 'grid', size: {rows: 4, cols: 4}})
     })
 
     test.each([0, 2, 3, 5, 21, 4.5])('refuses the size %s, and keeps the game', (size) => {
@@ -49,7 +49,7 @@ describe('Takuzu.generate - the game', () => {
 
         expect(() => t.generate(size)).toThrow(RangeError)
 
-        expect(t.size).toBe(6)
+        expect(t.getSize()).toEqual({rows: 6, cols: 6})
     })
 
     test('the generated puzzle can be saved and loaded', () => {
@@ -112,7 +112,7 @@ describe('Takuzu.generate - the puzzle', () => {
             without[row][col] = null
 
             expect(
-                solveTakuzu({size, givens: without}, {maxGuesses: GAME_MAX_GUESSES}).unique,
+                solveTakuzu({rows: size, cols: size, givens: without}, {maxGuesses: GAME_MAX_GUESSES}).unique,
                 `given (${row},${col})`
             ).toBe(false)
         }))
@@ -127,7 +127,7 @@ describe('Takuzu.generate - the puzzle', () => {
     test('size 10 can be generated', () => {
         const t = new Takuzu().generate(10)
 
-        expect(t.size).toBe(10)
+        expect(t.getSize()).toEqual({rows: 10, cols: 10})
         expect(t.hasUniqueSolution()).toBe(true)
     }, SLOW)
 })

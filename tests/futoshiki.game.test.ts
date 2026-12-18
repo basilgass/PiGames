@@ -469,7 +469,7 @@ describe('Futoshiki - snapshot', () => {
         const f = new Futoshiki().generate(5, {maxGuesses: 2})
 
         expect(f.fromSnapshot(snapshot)).toBe(f)
-        expect(f.size).toBe(3)
+        expect(f.getSize()).toEqual({rows: 3, cols: 3})
         expect(f.grid[2][1].userValue).toBe(2)
     })
 
@@ -589,7 +589,7 @@ describe('Futoshiki - fromPuzzle', () => {
         const f = new Futoshiki()
 
         expect(f.fromPuzzle(partial().toPuzzle())).toBe(f)
-        expect(f.size).toBe(3)
+        expect(f.getSize()).toEqual({rows: 3, cols: 3})
         expect(f.getSolution()).toEqual([[1, 2, 3], [2, 3, 1], [3, 1, 2]])
     })
 
@@ -621,12 +621,24 @@ describe('Futoshiki - fromPuzzle', () => {
 
         f.fromPuzzle(new Futoshiki().generate(4, {maxGuesses: 2}).toPuzzle())
 
-        expect(f.size).toBe(4)
+        expect(f.getSize()).toEqual({rows: 4, cols: 4})
         expect(f.grid).toHaveLength(4)
     })
 
     test.each([0, 1, 2, 10])('rejects a size outside 3..9: %i', (size) => {
-        expect(() => new Futoshiki().fromPuzzle({size, givens: [], inequalities: {right: [], bottom: []}})).toThrow(/size must be an integer between 3 and 9/)
+        expect(() => new Futoshiki().fromPuzzle({rows: size, cols: size, givens: [], inequalities: {right: [], bottom: []}})).toThrow(/size must be an integer between 3 and 9/)
+    })
+
+    test.each([
+        [3, 4],
+        [4, 3],
+        [5, 9]
+    ])('rejects a grid that is not a square: %i rows x %i columns', (rows, cols) => {
+        const game = new Futoshiki().generate(3, {maxGuesses: 2})
+        const before = game.toPuzzle()
+
+        expect(() => game.fromPuzzle({rows, cols, givens: [], inequalities: {right: [], bottom: []}})).toThrow(/Futoshiki needs a square grid/)
+        expect(game.toPuzzle()).toEqual(before)
     })
 
     describe('invalid data', () => {
@@ -660,15 +672,15 @@ describe('Futoshiki - fromPuzzle', () => {
         })
 
         test('rejects arrays that are not square (a missing row)', () => {
-            expect(fromBad(p => { p.givens.pop() })).toThrow(/must be a square grid/)
-            expect(fromBad(p => { p.inequalities.right.pop() })).toThrow(/must be a square grid/)
-            expect(fromBad(p => { p.inequalities.bottom.pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.givens.pop() })).toThrow(/Puzzle values must be a rectangular grid/)
+            expect(fromBad(p => { p.inequalities.right.pop() })).toThrow(/right inequalities must be a square grid/)
+            expect(fromBad(p => { p.inequalities.bottom.pop() })).toThrow(/bottom inequalities must be a square grid/)
         })
 
         test('rejects arrays that are not square (a short row)', () => {
-            expect(fromBad(p => { p.givens[1].pop() })).toThrow(/must be a square grid/)
-            expect(fromBad(p => { p.inequalities.right[1].pop() })).toThrow(/must be a square grid/)
-            expect(fromBad(p => { p.inequalities.bottom[1].pop() })).toThrow(/must be a square grid/)
+            expect(fromBad(p => { p.givens[1].pop() })).toThrow(/Puzzle values must be a rectangular grid/)
+            expect(fromBad(p => { p.inequalities.right[1].pop() })).toThrow(/right inequalities must be a square grid/)
+            expect(fromBad(p => { p.inequalities.bottom[1].pop() })).toThrow(/bottom inequalities must be a square grid/)
         })
 
         test('a refused puzzle leaves the current game untouched', () => {

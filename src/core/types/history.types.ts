@@ -3,6 +3,8 @@
 // History and events
 // ---------------------------------------------------------------------------
 
+import type {GridSize} from "./game.types"
+
 /** One change of one cell, as the history keeps it. For the notes, the values are bit masks. */
 export interface RecordItem {
 	/** The row of the cell, starting at 0. */
@@ -36,8 +38,8 @@ export interface PuzzleUserEvent {
 export interface PuzzleGridEvent {
 	/** The kind of event: `grid` when the whole game is replaced. */
 	type: 'grid',
-	/** The size of the new grid. */
-	size: number
+	/** The number of rows and of columns of the new grid. */
+	size: GridSize
 }
 
 /** What the listeners of `onChange` receive. */

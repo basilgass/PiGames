@@ -535,7 +535,7 @@ describe('history - when the whole game is replaced', () => {
 
         expect(() => game.emptyGrid(2)).toThrow(RangeError)
         expect(() => game.generate(10)).toThrow(RangeError)
-        expect(() => game.fromPuzzle({size: 3, givens: [], inequalities: {right: [], bottom: []}})).toThrow()
+        expect(() => game.fromPuzzle({rows: 3, cols: 3, givens: [], inequalities: {right: [], bottom: []}})).toThrow()
 
         expect(game.canUndo()).toBe(true)
         expect(game.canRedo()).toBe(true)

@@ -10,6 +10,8 @@ import {
     getAdjacentCells,
     getNeighbours,
     getOrthogonals,
+    isGridOfSize,
+    isGridSquare,
     map2D,
     some2D
 } from "../src/helpers/grid"
@@ -584,24 +586,44 @@ describe('map2D', () => {
 })
 
 describe('createGrid', () => {
-    test('creates a size x size grid, from the callback', () => {
-        expect(createGrid(3, (row, col) => row * 3 + col)).toEqual(grid.map(row => row.map(v => v - 1)))
+    test('creates a rows x cols grid, from the callback', () => {
+        expect(createGrid({rows: 3, cols: 3}, (row, col) => row * 3 + col)).toEqual(grid.map(row => row.map(v => v - 1)))
+    })
+
+    test('creates a grid that is not a square: the rows come first, then the columns', () => {
+        expect(createGrid({rows: 2, cols: 3}, (row, col) => `${row}${col}`)).toEqual([
+            ['00', '01', '02'],
+            ['10', '11', '12']
+        ])
+        expect(createGrid({rows: 3, cols: 1}, (row) => row)).toEqual([[0], [1], [2]])
     })
 
     test('calls the callback in row-major order, once per cell', () => {
         const calls: [number, number][] = []
-        createGrid(2, (row, col) => calls.push([row, col]))
+        createGrid({rows: 2, cols: 2}, (row, col) => calls.push([row, col]))
 
         expect(calls).toEqual([[0, 0], [0, 1], [1, 0], [1, 1]])
     })
 
-    test('size 0 gives an empty grid, size 1 a single cell', () => {
-        expect(createGrid(0, () => 1)).toEqual([])
-        expect(createGrid(1, () => 7)).toEqual([[7]])
+    test('calls the callback in row-major order on a grid that is not a square', () => {
+        const calls: [number, number][] = []
+        createGrid({rows: 2, cols: 3}, (row, col) => calls.push([row, col]))
+
+        expect(calls).toEqual([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]])
+    })
+
+    test('0 rows gives an empty grid, 1 x 1 a single cell', () => {
+        expect(createGrid({rows: 0, cols: 0}, () => 1)).toEqual([])
+        expect(createGrid({rows: 0, cols: 3}, () => 1)).toEqual([])
+        expect(createGrid({rows: 1, cols: 1}, () => 7)).toEqual([[7]])
+    })
+
+    test('0 columns gives rows that are empty', () => {
+        expect(createGrid({rows: 2, cols: 0}, () => 1)).toEqual([[], []])
     })
 
     test('the rows are independent arrays, and so are the cells created by the callback', () => {
-        const created = createGrid(3, () => [] as number[])
+        const created = createGrid({rows: 3, cols: 3}, () => [] as number[])
 
         created[0][0].push(1)
         expect(created[0][1]).toEqual([])
@@ -610,9 +632,79 @@ describe('createGrid', () => {
     })
 })
 
+describe('isGridOfSize', () => {
+    test('true for a grid of the rows and columns asked', () => {
+        expect(isGridOfSize(grid, 3, 3)).toBe(true)
+        expect(isGridOfSize([[1, 2, 3, 4], [5, 6, 7, 8]], 2, 4)).toBe(true)
+    })
+
+    test('the rows and the columns are not interchangeable', () => {
+        expect(isGridOfSize([[1, 2, 3, 4], [5, 6, 7, 8]], 4, 2)).toBe(false)
+    })
+
+    test('false when the number of rows is wrong', () => {
+        expect(isGridOfSize(grid, 2, 3)).toBe(false)
+        expect(isGridOfSize(grid, 4, 3)).toBe(false)
+    })
+
+    test('false when the number of columns is wrong', () => {
+        expect(isGridOfSize(grid, 3, 2)).toBe(false)
+        expect(isGridOfSize(grid, 3, 4)).toBe(false)
+    })
+
+    test('false when a single row is shorter or longer than the others', () => {
+        expect(isGridOfSize([[1, 2, 3], [4, 5], [7, 8, 9]], 3, 3)).toBe(false)
+        expect(isGridOfSize([[1, 2, 3], [4, 5, 6, 7], [7, 8, 9]], 3, 3)).toBe(false)
+    })
+
+    test('false when a row is not an array', () => {
+        expect(isGridOfSize([[1, 2], 'ab'] as unknown as unknown[][], 2, 2)).toBe(false)
+    })
+
+    test('false for a value that is not an array', () => {
+        expect(isGridOfSize(null as unknown as unknown[][], 0, 0)).toBe(false)
+        expect(isGridOfSize('abc' as unknown as unknown[][], 3, 1)).toBe(false)
+    })
+
+    test('an empty grid has 0 rows, whatever the columns asked', () => {
+        expect(isGridOfSize([], 0, 0)).toBe(true)
+        expect(isGridOfSize([], 0, 5)).toBe(true)
+        expect(isGridOfSize([], 1, 0)).toBe(false)
+    })
+
+    test('the content of the cells is not checked', () => {
+        expect(isGridOfSize([[null, 'a'], [undefined, {}]], 2, 2)).toBe(true)
+    })
+})
+
+describe('isGridSquare', () => {
+    test('true for a square grid, whatever its size, when no size is asked', () => {
+        expect(isGridSquare(grid)).toBe(true)
+        expect(isGridSquare([[1]])).toBe(true)
+    })
+
+    test('false for a grid that is not a square', () => {
+        expect(isGridSquare([[1, 2, 3], [4, 5, 6]])).toBe(false)
+        expect(isGridSquare([[1, 2], [3, 4], [5, 6]])).toBe(false)
+    })
+
+    test('true when the grid is a square of the size asked', () => {
+        expect(isGridSquare(grid, 3)).toBe(true)
+    })
+
+    test('false when the grid is a square of another size', () => {
+        expect(isGridSquare(grid, 2)).toBe(false)
+        expect(isGridSquare(grid, 4)).toBe(false)
+    })
+
+    test('false for a value that is not an array', () => {
+        expect(isGridSquare(undefined as unknown as unknown[][])).toBe(false)
+    })
+})
+
 describe('getNeighbours', () => {
     // Every cell holds its own position, so that the result tells where the cells come from.
-    const positions = createGrid(6, (row, col) => [row, col])
+    const positions = createGrid({rows: 6, cols: 6}, (row, col) => [row, col])
 
     test.each([
         ['right', 2, 1, [[2, 2], [2, 3]]],

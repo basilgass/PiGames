@@ -1,5 +1,5 @@
 import {validateSize} from "../validate"
-import {RandomFillAttempts} from "../../core/pigame.errors"
+import {RandomFillAttempts} from "../../core/game.errors"
 import {getCell} from "../grid"
 import {shuffleArray} from "../HelpersFunction"
 

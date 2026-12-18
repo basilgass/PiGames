@@ -12,9 +12,9 @@ The tables of members, fields and types of this page are **generated** from the 
 
 - `Futoshiki` holds **the state of a game**: a grid of cells, with the displayed values (`given`), the inequality signs between neighbour cells, the values entered by the player (`userValue`) and the player's notes (`userCandidates`).
 - Most of the members come from `GameFacade`, the base class that `Futoshiki` shares with the other games of the library (`Takuzu`): the history, the events, the snapshots, the validation, the hints and the notes work the same way in all of them. `Futoshiki` adds the signs between the cells and its own rules.
-- Rows and columns start at **0**. The size of a grid is from **3 to 9**. An empty cell is `null`.
+- Rows and columns start at **0**. The grid is a **square**, from **3 to 9** rows and as many columns. The size is given as a number (`6`) or as `{rows: 6, cols: 6}`; a grid that is not a square is refused. An empty cell is `null`.
 - The facade draws nothing. It keeps the history of the player's moves (`undo`, `redo`) and **tells the interface** when something changes (`onChange`).
-- A new game is **empty** (size 0): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
+- A new game is **empty** (0 rows and 0 columns): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
 - Most of the writing methods return the game (`this`) and can be chained.
 
 ## Quick start
@@ -22,7 +22,8 @@ The tables of members, fields and types of this page are **generated** from the 
 ```ts
 const game = new Futoshiki().generate(6, {maxGuesses: 2})  // a 6x6 puzzle with one solution
 
-game.size                     // 6
+game.rows                     // 6
+game.getSize()                // {rows: 6, cols: 6}
 game.grid[0][0].given         // the displayed value (null = hidden)
 game.grid[0][0].right         // '<', '>' or null: the sign between (0,0) and (0,1)
 
@@ -134,7 +135,7 @@ Before loading data that comes from outside (a file, a link, the network), these
 
 <!--@include: ./_generated/members-Futoshiki-validation-of-the-data.md-->
 
-A value must be `null` (empty) or an integer of the game, from 1 to the size here. `0`, a decimal number, `NaN` or a text are refused.
+A value must be `null` (empty) or an integer of the game, from 1 to the number of rows here. `0`, a decimal number, `NaN` or a text are refused.
 
 ### Reading the grid
 
@@ -219,7 +220,7 @@ stop()
 |---|---|---|
 | `{type: 'user', source: 'edit'}` | `setUserValue`, `clearUserValue`, `toggleUserCandidate`, `setUserCandidates`, `clearUserCandidates`, `clearAllUserCandidates` | `changes` |
 | `{type: 'user', source: 'undo' \| 'redo'}` | `undo`, `redo` | `changes` |
-| `{type: 'grid', size}` | `emptyGrid`, `generate`, `parse`, `fromPuzzle`, `fromSnapshot` | the new size; the history is empty |
+| `{type: 'grid', size: {rows, cols}}` | `emptyGrid`, `generate`, `parse`, `fromPuzzle`, `fromSnapshot` | the new size; the history is empty |
 
 - `changes` is the **net effect** of the call: one entry for each cell and each kind (`value` or `candidate`), from the value before to the value after. The cells that are back to their first value are not listed, and no event is emitted when nothing is left. For the notes, the values are **masks**.
 - `undo(3)` emits **one** event, not three.
@@ -229,7 +230,7 @@ stop()
 
 ## Building an interface
 
-To draw the signs between the cells, use a grid of `2 * size - 1` rows and columns (the same layout as the format of `parse`):
+To draw the signs between the cells, use a grid of `2 * rows - 1` rows and `2 * cols - 1` columns (the same layout as the format of `parse`):
 
 - even row, even column: the cell `grid[row / 2][col / 2]`
 - even row, odd column: the `right` sign of the cell `grid[row / 2][(col - 1) / 2]`
@@ -265,7 +266,7 @@ What the interface has to do:
 
 ## Generating a puzzle
 
-`new Futoshiki().generate(size, config)` gives `config` to the solver, which is called for every clue that the generator tries to hide. Every option is optional.
+`new Futoshiki().generate(size, config)` (`size` is a number or `{rows, cols}`) gives `config` to the solver, which is called for every clue that the generator tries to hide. Every option is optional.
 
 <!--@include: ./_generated/fields-FutoshikiConfig.md-->
 
@@ -378,11 +379,11 @@ The cells of `result.ambiguousCells` have a `value` that is a **mask of candidat
 
 | Case | Error |
 |---|---|
-| size out of 3 to 9 | `RangeError` |
+| size out of 3 to 9, or a grid that is not a square (`rows` different from `cols`) | `RangeError` |
 | row, column or value out of the limits (`setGiven`, `setUserValue`, `setUserCandidates`, `getRow`...): `0`, a decimal number, `NaN`, or `null` in a list of notes | `RangeError` |
 | a sign other than `<`, `>`, `null`; an unknown direction; a sign on the last row or column; an entry on a cell of the puzzle | `Error` |
 | invalid text for `parse` | `Error`, with the line and the column of the text in the message; the game is not changed |
-| invalid `fromPuzzle`, `fromSnapshot` | `Error`, with what is wrong in the message (a size out of 3 to 9 is a `RangeError`); the game is not changed. `isValidPuzzle` and `isValidSnapshot` answer `false` instead of throwing |
+| invalid `fromPuzzle`, `fromSnapshot` | `Error`, with what is wrong in the message (a size out of 3 to 9, or a grid that is not a square, is a `RangeError`); the game is not changed. `isValidPuzzle` and `isValidSnapshot` answer `false` instead of throwing |
 | invalid option of `generate` (`minDifficulty`, `maxAttempts`, `maxGuesses` out of 0 to 20, `clueWeight`, wrong type); `isValidConfig` answers `false` instead of throwing | `RangeError` for a number out of range, `Error` otherwise; the game is not changed |
 | `undo` or `redo` with nothing to do, or too many steps | `RangeError` |
 

@@ -1,7 +1,7 @@
 import type {PuzzleEvent, PuzzleListener, RecordItem} from "./types/history.types"
 import type {HintType, SolverResult} from "./types/solver.types"
-import type {GamePuzzleBase, GameSnapshotBase, GameSpec, SolverConfig} from "./types/game.types"
-import {createGrid, every2D, forEach2D, isGridSquare, map2D, some2D} from "../helpers/grid"
+import type {GamePuzzleBase, GameSnapshotBase, GameSpec, GridSize, SolverConfig} from "./types/game.types"
+import {createGrid, every2D, forEach2D, isGridOfSize, map2D, some2D} from "../helpers/grid"
 import {validateCoordinates, validateInteger, validateSize} from "../helpers/validate"
 import {bits} from "../helpers/bits"
 
@@ -23,11 +23,15 @@ import {bits} from "../helpers/bits"
  */
 export abstract class GameFacade<Spec extends GameSpec> {
 
-	/** The number of rows (and of columns) of the grid; 0 while the game is empty. */
-	protected _size = 0
-	/** The smallest size of a grid of the game. */
+	/**
+	 * The number of rows and of columns of the grid; both are 0 while the game is empty. The object is frozen and
+	 * replaced (never changed) when the whole game is replaced, so it can be given as it is.
+	 */
+	protected _size: GridSize = Object.freeze({rows: 0, cols: 0})
+
+	/** The smallest number of rows, and of columns, of a grid of the game. */
 	protected readonly abstract _minSize: number
-	/** The greatest size of a grid of the game. */
+	/** The greatest number of rows, and of columns, of a grid of the game. */
 	protected readonly abstract _maxSize: number
 	/** The cells of the game, by row then by column. A new array is made when the whole game is replaced. */
 	protected _cells: Spec['cell'][][] = []
@@ -63,8 +67,23 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return this._cells
 	}
 
-	/** The number of rows (and of columns) of the grid; 0 while the game is empty. */
-	get size(): number {
+	/** The number of rows of the grid; 0 while the game is empty. */
+	get rows(): number {
+		return this._size.rows
+	}
+
+	/** The number of columns of the grid; 0 while the game is empty. */
+	get cols(): number {
+		return this._size.cols
+	}
+
+	/**
+	 * The size of the grid. The object is frozen and is the same one until the whole game is replaced: it is safe to
+	 * keep, and to compare with `===` only to know that the grid was not replaced.
+	 *
+	 * @returns the number of rows and of columns, both 0 while the game is empty
+	 */
+	getSize(): GridSize {
 		return this._size
 	}
 
@@ -76,11 +95,12 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * Replaces the game by an empty grid: no value, no note, no sign. The history is emptied.
 	 * Tells the listeners with a `grid` event.
 	 *
-	 * @param size - the size of the grid; each game has its own sizes (3 to 9 for Futoshiki, even sizes from 4 to 20 for Takuzu)
+	 * @param size - the size of the grid: a number for a square grid, or the rows and the columns. Each game has its
+	 * own sizes (a square from 3 to 9 for Futoshiki, an even square from 4 to 20 for Takuzu)
 	 * @returns this game
-	 * @throws RangeError if the size is not valid; the game is not changed
+	 * @throws RangeError if the size is not valid for the game; the game is not changed
 	 */
-	emptyGrid(size: number): this {
+	emptyGrid(size: number | GridSize): this {
 		this.#resetGrid(size)
 
 		this._emit({type: 'grid', size: this._size})
@@ -91,13 +111,14 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * Prepares an empty grid, without telling the listeners: the public methods that replace the game use it, and tell
 	 * the listeners themselves once the game is complete. The cache of the solution and the history are emptied.
 	 *
-	 * @param size - the size of the grid
-	 * @throws RangeError if the size is not valid; the game is not changed
+	 * @param size - the size of the grid: a number for a square grid, or an object with `rows` and `cols` (a puzzle works too)
+	 * @throws RangeError if the size is not valid for the game; the game is not changed
 	 */
-	#resetGrid(size: number) {
-		this._size = this._validateSize(size)
+	#resetGrid(size: number | GridSize) {
+		this._size = Object.freeze(this._validateSize(size))
+
 		this._cells = createGrid<Spec['cell']>(
-			this._size,
+			this.getSize(),
 			(row, col) =>
 				this.#createCell(row, col)
 		)
@@ -124,12 +145,12 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws RangeError if the coordinates are not valid
 	 */
 	#createCell(row: number, col: number): Spec['cell'] {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 		return this._createCell(row, col)
 	}
 
 	/**
-	 * Hook: builds a puzzle with a unique solution. The grid has already been emptied at the wanted size, and the game
+	 * Hook: builds a puzzle with a unique solution. The grid has already been emptied at the wanted size (`getSize`), and the game
 	 * can be used to build the puzzle (`setGiven`...).
 	 *
 	 * @param config - the options, checked and completed with their default values
@@ -148,12 +169,14 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * makes new puzzles until one reaches it, up to `maxAttempts`, and keeps the best one otherwise, so the time is
 	 * multiplied by the number of attempts. The other options depend on the game (see its `Config` type).
 	 *
-	 * @param size - the size of the grid, in the sizes of the game
+	 * @param size - the size of the grid, in the sizes of the game: a number for a square grid, or an object with `rows`
+	 * and `cols`
 	 * @param config - the options of the solver and of the generator; a missing option takes its default value
 	 * @returns this game
-	 * @throws RangeError if the size, `maxGuesses`, `minDifficulty` or `maxAttempts` is not valid; the game is not changed
+	 * @throws RangeError if the size (for instance a grid that is not a square, for a game that needs one),
+	 * `maxGuesses`, `minDifficulty` or `maxAttempts` is not valid; the game is not changed
 	 */
-	generate(size: number, config?: Partial<Spec['config']>): this {
+	generate(size: number | GridSize, config?: Partial<Spec['config']>): this {
 		this._validateSize(size)
 
 		// Silently (!) get a compatible config
@@ -185,8 +208,8 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @param text - the puzzle as text
 	 * @returns this game
 	 * @throws Error if the text is not valid; the message gives the line and the column (starting at 1), and `cause` the
-	 * original error. The game is not changed and no event is emitted. A RangeError is thrown when the size is not
-	 * valid, and the game is not changed either.
+	 * original error. The game is not changed and no event is emitted. A RangeError is thrown when the size of the
+	 * puzzle is not valid for the game, and the game is not changed either.
 	 */
 	parse(text: string): this {
 		const puzzle = this._parseText(text)
@@ -210,11 +233,12 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 *
 	 * @param withUserValues - true to put the values of the player in the displayed values, as if they were given
 	 * (used to look for a hint); false by default
-	 * @returns the puzzle, ready for the solver
+	 * @returns the puzzle, ready for the solver: the number of rows and of columns, the displayed values, and the extra fields of the game
 	 */
 	toPuzzle(withUserValues = false): Spec['puzzle'] {
 		return {
-			size: this._size,
+			rows: this._size.rows,
+			cols: this._size.cols,
 			givens: map2D(this._cells, cell => {
 				return withUserValues ? this.getCellValue(cell) : cell.given
 			}),
@@ -228,8 +252,8 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 *
 	 * @param puzzle - the puzzle, as given by `toPuzzle`
 	 * @returns this game
-	 * @throws Error if the puzzle is not valid (size, dimensions, values, and the rules of the game); the message tells
-	 * what is wrong, and the game is not changed
+	 * @throws Error if the puzzle is not valid (rows and columns, shape of the arrays, values, and the rules of the
+	 * game); the message tells what is wrong, and the game is not changed
 	 */
 	fromPuzzle(puzzle: Spec['puzzle']): this {
 		this.#loadPuzzle(puzzle)
@@ -238,7 +262,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	}
 
 	/**
-	 * Replaces the cells by a puzzle: it is checked first, then the grid is made again at the size of the puzzle, the
+	 * Replaces the cells by a puzzle: it is checked first, then the grid is made again at the rows and columns of the puzzle, the
 	 * displayed values are written, and `_loadExtraPuzzle` adds the rest. The game is not changed when the puzzle is wrong.
 	 *
 	 * @param puzzle - the puzzle
@@ -246,7 +270,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 */
 	#loadPuzzle(puzzle: Spec['puzzle']) {
 		this.#validatePuzzle(puzzle)
-		this.#resetGrid(puzzle.size)
+		this.#resetGrid(puzzle)
 
 		forEach2D(this._cells, (cell, row, col) => {
 			cell.given = puzzle.givens[row][col]
@@ -256,7 +280,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	}
 
 	/**
-	 * Hook: what defines the puzzle, besides the size and the displayed values (the signs of Futoshiki). It is added to
+	 * Hook: what defines the puzzle, besides the rows, the columns and the displayed values (the signs of Futoshiki). It is added to
 	 * the puzzle by `toPuzzle`. The default is nothing.
 	 *
 	 * @returns the extra fields of the puzzle
@@ -266,7 +290,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	}
 
 	/**
-	 * Hook: writes in the cells what `_extraPuzzle` gives. The grid is new and empty, at the size of the puzzle, and the
+	 * Hook: writes in the cells what `_extraPuzzle` gives. The grid is new and empty, with the rows and columns of the puzzle, and the
 	 * puzzle has been checked. The default is nothing.
 	 *
 	 * @param _puzzle - the puzzle
@@ -287,8 +311,8 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		return {
 			id,
 			puzzle: this.toPuzzle(),
-			userValues: createGrid(this._size, (row, col) => this._cells[row][col].userValue),
-			userCandidates: createGrid(this._size, (row, col) => this._cells[row][col].userCandidates),
+			userValues: createGrid(this.getSize(), (row, col) => this._cells[row][col].userValue),
+			userCandidates: createGrid(this.getSize(), (row, col) => this._cells[row][col].userCandidates),
 			...this._extraSnapshot()
 		}
 	}
@@ -346,9 +370,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 */
 	protected _toShare(): string {
 		const output: string[] = []
-		for (let row = 0; row < this._size; row++) {
+		for (let row = 0; row < this._size.rows; row++) {
 			const line: string[] = []
-			for (let col = 0; col < this._size; col++) {
+			for (let col = 0; col < this._size.cols; col++) {
 				const cell = this._cells[row][col]
 				line.push(cell.given === null ? '_' : String(cell.given))
 			}
@@ -451,30 +475,48 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Checks a size: by default, an integer from `_minSize` to `_maxSize`. A game with another rule (Takuzu: even) calls
-	 * `super` first, then adds it.
+	 * Hook: checks a size and gives it as rows and columns. By default, the rows and the columns are each an integer
+	 * from `_minSize` to `_maxSize`, and they can differ. A game with another rule calls `super` first, then adds it:
+	 * Futoshiki and Takuzu need a square grid (`rows` equal to `cols`), and Takuzu an even one. It is called for a size
+	 * given by the caller and for the rows and columns of a puzzle.
 	 *
-	 * @param size - the size
-	 * @returns the size
+	 * @param size - a number for a square grid, or an object with `rows` and `cols` (a puzzle works too)
+	 * @returns the size, as rows and columns
 	 * @throws RangeError if the size is not valid
 	 */
-	protected _validateSize(size: number): number {
-		return validateSize(size, this._minSize, this._maxSize)
+	protected _validateSize(size: number | GridSize): GridSize {
+		if (typeof size === "number") {
+			validateSize(size, this._minSize, this._maxSize)
+			return {rows: size, cols: size}
+		}
+
+		validateSize(size.rows, this._minSize, this._maxSize)
+		validateSize(size.cols, this._minSize, this._maxSize)
+
+		return {rows: size.rows, cols: size.cols}
 	}
 
 	/**
-	 * Hook: tells if a value belongs to the game, for a grid of a size. It is never called with `null` (an empty cell is
-	 * always valid), nor with a number that is not an integer. It is the rule of the values, and also of the notes.
+	 * Hook: tells if a value belongs to the game, for a cell. It is never called with `null` (an empty cell is always
+	 * valid), nor with a number that is not an integer. It is the rule of the values, and also of the notes.
+	 *
+	 * The values of a cell can depend on the cell (the values of a Tectonic cell go up to the size of its region), so
+	 * the cell is given. The data of the game are given in two ways: when a puzzle is checked, the cells of the game
+	 * are not the ones of the puzzle yet, so the puzzle is given and the game must read it, not its own grid; when a
+	 * value is entered, there is no puzzle and the game reads its own grid (`getSize`, `grid`).
 	 *
 	 * @param value - the value, an integer
-	 * @param size - the size of the grid (the one of the puzzle, which may not be the one of the game yet)
-	 * @returns true if the game accepts the value (1 to the size for Futoshiki, 0 or 1 for Takuzu)
+	 * @param row - the row of the cell, starting at 0
+	 * @param col - the column of the cell, starting at 0
+	 * @param puzzle - the puzzle that is being checked, or `undefined` for a value entered in the grid of the game
+	 * @returns true if the game accepts the value (1 to the number of rows for Futoshiki, 0 or 1 for Takuzu)
 	 */
-	protected abstract _validatePuzzleValue(value: number, size: number): boolean
+	protected abstract _validatePuzzleValue(value: number, row: number, col: number, puzzle?: Spec['puzzle']): boolean
 
 	/**
 	 * Hook: checks the rules of the puzzle that are not about the values (the signs of Futoshiki). It is called before
-	 * the game holds the puzzle: read the size from `puzzle.size`, not from `this.size`. The default is nothing.
+	 * the game holds the puzzle: read the size from `puzzle.rows` and `puzzle.cols`, not from `getSize()`. The default
+	 * is nothing.
 	 *
 	 * @param _puzzle - the puzzle
 	 * @throws Error if the puzzle is not valid
@@ -487,49 +529,60 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * Tells if a value is acceptable: `null`, or an integer that the game accepts.
 	 *
 	 * @param value - the value
-	 * @param size - the size of the grid
+	 * @param row - the row of the cell, starting at 0
+	 * @param col - the column of the cell, starting at 0
+	 * @param puzzle - the puzzle that is being checked, or `undefined` for a value entered in the grid of the game
 	 */
-	#isValidValue(value: number | null, size: number): boolean {
-		return value === null || (Number.isInteger(value) && this._validatePuzzleValue(value, size))
+	#isValidValue(value: number | null, row: number, col: number, puzzle?: Spec['puzzle']): boolean {
+		return value === null
+			|| (
+				Number.isInteger(value)
+				&& this._validatePuzzleValue(value, row, col, puzzle)
+			)
 	}
 
 	/**
-	 * Checks a value that comes from a caller, for the grid of the game, and gives it back.
+	 * Checks a value that comes from a caller, for a cell of the grid of the game, and gives it back.
 	 *
 	 * @param value - the value, or `null` for an empty cell
+	 * @param row - the row of the cell, starting at 0
+	 * @param col - the column of the cell, starting at 0
 	 * @returns the value
 	 * @throws RangeError if the value is not `null` or an integer of the game
 	 */
-	protected _validateValue(value: number | null): number | null {
-		if (!this.#isValidValue(value, this._size)) throw new RangeError(`Invalid value: ${value}`)
+	protected _validateValue(value: number | null, row: number, col: number): number | null {
+		if (!this.#isValidValue(value, row, col)) throw new RangeError(`Invalid value: ${value}`)
 		return value
 	}
 
 	/**
-	 * Tells if a number is a valid set of notes: every value of the set belongs to the game.
+	 * Tells if a number is a valid set of notes for a cell: every value of the set belongs to the game.
 	 *
 	 * @param mask - the notes of a cell
-	 * @param size - the size of the grid
+	 * @param row - the row of the cell, starting at 0
+	 * @param col - the column of the cell, starting at 0
+	 * @param puzzle - the puzzle that is being checked, or `undefined` for the grid of the game
 	 */
-	#isValidMask(mask: number, size: number): boolean {
-		return bits.validMask(mask, (value) => this._validatePuzzleValue(value, size))
+	#isValidMask(mask: number, row: number, col: number, puzzle?: Spec['puzzle']): boolean {
+		return bits.validMask(mask, (value) => this._validatePuzzleValue(value, row, col, puzzle))
 	}
 
 	/**
-	 * Checks a puzzle: the size, the square shape, the values and the rules of the game (`_validateExtraPuzzle`).
+	 * Checks a puzzle: the rows and the columns (`_validateSize`), the shape of the displayed values (an array of `rows`
+	 * arrays of `cols` items), the values and the rules of the game (`_validateExtraPuzzle`).
 	 *
 	 * @param puzzle - the puzzle
 	 * @returns the puzzle
-	 * @throws RangeError if the size is not valid
+	 * @throws RangeError if the rows and the columns are not a valid size of the game
 	 * @throws Error if the puzzle is not valid; the message says where
 	 */
 	#validatePuzzle(puzzle: Spec['puzzle']): Spec['puzzle'] {
-		const size = this._validateSize(puzzle.size)
+		const {rows, cols} = this._validateSize(puzzle)
 
-		if (!isGridSquare(puzzle.givens, size)) throw new Error('Puzzle values must be a square grid')
+		if (!isGridOfSize(puzzle.givens, rows, cols)) throw new Error('Puzzle values must be a rectangular grid')
 
 		forEach2D(puzzle.givens, (value, row, col) => {
-			if (!this.#isValidValue(value, puzzle.size)) throw new Error(`(${row};${col}): value is not compatible`)
+			if (!this.#isValidValue(value, row, col, puzzle)) throw new Error(`(${row};${col}): value is not compatible`)
 		})
 
 		this._validateExtraPuzzle(puzzle)
@@ -537,8 +590,8 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	}
 
 	/**
-	 * Tells if a puzzle is valid, without changing the game: the size, the dimensions, the values and the rules of the
-	 * game. A puzzle with no solution, or with several, is a valid puzzle.
+	 * Tells if a puzzle is valid, without changing the game: the rows and the columns, the shape of the arrays, the
+	 * values and the rules of the game. A puzzle with no solution, or with several, is a valid puzzle.
 	 *
 	 * @param puzzle - the puzzle, as given by `toPuzzle`
 	 * @returns true when `fromPuzzle` accepts it; false when it would throw
@@ -553,7 +606,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	}
 
 	/**
-	 * Checks a snapshot: the id, the puzzle, the values and the notes of the player (same size, values of the game,
+	 * Checks a snapshot: the id, the puzzle, the values and the notes of the player (same rows and columns, values of the game,
 	 * nothing over a displayed value), then the extra fields (`_validateExtraSnapshot`).
 	 *
 	 * @param snapshot - the snapshot
@@ -565,8 +618,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 
 		this.#validatePuzzle(snapshot.puzzle)
 
-		if (!isGridSquare(snapshot.userValues, snapshot.puzzle.size)) {
-			throw new Error(`User value is not a grid square of ${snapshot.puzzle.size}`)
+		const {rows, cols} = snapshot.puzzle
+		if (!isGridOfSize(snapshot.userValues, rows, cols)) {
+			throw new Error(`User value is not a rectangular grid of ${snapshot.puzzle.rows}x${snapshot.puzzle.cols}`)
 		}
 
 		if (some2D(snapshot.userValues, (value, row, col) => {
@@ -576,14 +630,14 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			throw new Error(`UserValues cannot be over a given value.`)
 		}
 
-		if (some2D(snapshot.userValues, (value) => {
-			return !this.#isValidValue(value, snapshot.puzzle.size)
+		if (some2D(snapshot.userValues, (value, row, col) => {
+			return !this.#isValidValue(value, row, col, snapshot.puzzle)
 		})) {
 			throw new Error(`UserValues are not compatible`)
 		}
 
-		// Each user values must be in range 1 - size and as no given value.
-		if (!isGridSquare(snapshot.userCandidates, snapshot.puzzle.size)) throw new Error(`User candidates value is not a grid square of ${snapshot.puzzle.size}`)
+		// The notes must have the shape of the grid, belong to the game and be on no given value.
+		if (!isGridOfSize(snapshot.userCandidates, rows, cols)) throw new Error(`User candidates value is not a rectangular grid of ${snapshot.puzzle.rows}x${snapshot.puzzle.cols}`)
 
 		forEach2D(snapshot.userCandidates, (candidates, row, col) => {
 			if (candidates === 0) return
@@ -594,7 +648,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 			}
 
 
-			if (this.#isValidMask(snapshot.userCandidates[row][col], snapshot.puzzle.size)) return
+			if (this.#isValidMask(snapshot.userCandidates[row][col], row, col ,snapshot.puzzle)) return
 
 			throw new Error(`User candidates value (${row}, ${col}) is incorrect`)
 		})
@@ -615,7 +669,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 
 	/**
 	 * Tells if a snapshot is valid, without changing the game: a valid puzzle, values and notes of the player of the
-	 * same size and in the values of the game, and nothing of the player on a displayed value.
+	 * same rows and columns and in the values of the game, and nothing of the player on a displayed value.
 	 *
 	 * @param snapshot - the snapshot, for instance read from a JSON text
 	 * @returns true when `fromSnapshot` accepts it; false when it would throw
@@ -651,7 +705,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the row is not valid
 	 */
 	getRow(row: number): Spec['cell'][] {
-		validateInteger(row, 0, this._size - 1, 'row')
+		validateInteger(row, 0, this._size.rows - 1, 'row')
 		return [...this._cells[row]]
 	}
 
@@ -663,7 +717,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the column is not valid
 	 */
 	getColumn(col: number): Spec['cell'][] {
-		validateInteger(col, 0, this._size - 1, 'col')
+		validateInteger(col, 0, this._size.cols - 1, 'col')
 		return this._cells.map(line => line[col])
 	}
 
@@ -676,7 +730,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the coordinates are not valid
 	 */
 	isGiven(row: number, col: number): boolean {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 		return this._cells[row][col].given !== null
 	}
 
@@ -700,15 +754,15 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 *
 	 * @param row - the row of the cell
 	 * @param col - the column of the cell
-	 * @param value - a value of the game (1 to the size for Futoshiki, 0 or 1 for Takuzu); `null` removes the value
+	 * @param value - a value of the game (1 to the number of rows for Futoshiki, 0 or 1 for Takuzu); `null` removes the value
 	 * @returns this game
 	 * @throws RangeError if the coordinates or the value are not valid
 	 */
 	setGiven(row: number, col: number, value: number | null): this {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 
 		// accept 0 to remove the value
-		this._validateValue(value)
+		this._validateValue(value, row, col)
 
 		this._cells[row][col].given = value
 
@@ -744,14 +798,14 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 *
 	 * @param row - the row of the cell
 	 * @param col - the column of the cell
-	 * @param value - a value of the game (1 to the size for Futoshiki, 0 or 1 for Takuzu); `null` clears the cell
+	 * @param value - a value of the game (1 to the number of rows for Futoshiki, 0 or 1 for Takuzu); `null` clears the cell
 	 * @returns this game
 	 * @throws if the coordinates or the value are not valid, or if the cell is a given of the puzzle
 	 */
 	setUserValue(row: number, col: number, value: number | null): this {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 
-		this._validateValue(value)
+		this._validateValue(value, row, col)
 
 		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
 
@@ -793,8 +847,8 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the coordinates or the value are not valid, or if the cell is a given of the puzzle
 	 */
 	toggleUserCandidate(row: number, col: number, value: number) {
-		validateCoordinates(this._size, row, col)
-		this._validateValue(value)
+		validateCoordinates(this.getSize(), row, col)
+		this._validateValue(value, row, col)
 
 		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
 
@@ -822,11 +876,11 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the coordinates or a value are not valid, or if the cell is a given of the puzzle; the notes are not changed
 	 */
 	setUserCandidates(row: number, col: number, values: number[]): this {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 
-		values.forEach(value=>{
-			if(value===null) throw new RangeError("Invalid value: null")
-			this._validateValue(value)
+		values.forEach(value => {
+			if (value === null) throw new RangeError("Invalid value: null")
+			this._validateValue(value, row, col)
 		})
 
 		if (this._cells[row][col].given !== null) throw new Error('Cannot update a given cell value')
@@ -850,7 +904,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws RangeError if the coordinates are not valid
 	 */
 	clearUserCandidates(row: number, col: number): this {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 		if (this._cells[row][col].userCandidates === 0) return this
 
 		return this.setUserCandidates(row, col, [])
@@ -890,7 +944,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	 * @throws if the coordinates are not valid
 	 */
 	getUserCandidates(row: number, col: number): number[] {
-		validateCoordinates(this._size, row, col)
+		validateCoordinates(this.getSize(), row, col)
 
 		return bits.values(this._cells[row][col].userCandidates)
 	}
@@ -964,7 +1018,7 @@ export abstract class GameFacade<Spec extends GameSpec> {
 		if (this._isSolvable === null) this.hasUniqueSolution()
 		if (!this._isSolvable) return null
 
-		return createGrid(this._size, (row, col) => this._solution[row][col])
+		return createGrid(this.getSize(), (row, col) => this._solution[row][col])
 	}
 
 	/**

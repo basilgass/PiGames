@@ -1,11 +1,11 @@
-import type {RowCol, RowColValue, SolverConfig} from "./types/game.types"
+import type {GridSize, RowCol, RowColValue, SolverConfig} from "./types/game.types"
 import type {GridSolveState, SolveLevel, SolverDeduction, SolverResult} from "./types/solver.types"
-import {UnsolvableError} from "./pigame.errors"
+import {UnsolvableError} from "./game.errors"
 import {createGrid, forEach2D, map2D} from "../helpers/grid"
 import {bits} from "../helpers/bits"
 
 /**
- * One search of the solutions of a puzzle on a square grid: the part that every game shares.
+ * One search of the solutions of a puzzle on a grid of `rows` x `cols` cells: the part that every game shares.
  *
  * The candidates of each cell are a bit mask (bit `v` is set when the value `v` is still possible), so a cell with
  * a single bit is solved, and an empty mask is a contradiction. The grid is reduced by the logic of the game, level
@@ -30,8 +30,8 @@ export abstract class GridSearch<Technique extends string, Config extends Solver
 	// State of the search
 	// ---------------------------------------------------------------------------
 
-	/** The number of rows (and of columns). */
-	protected _size: number
+	/** The number of rows and of columns of the grid. */
+	protected _size: GridSize
 	/** The options of the search, with their default values. */
 	protected _config: Config
 	/** The displayed values of the puzzle (`null` when hidden). A copy: the puzzle is never modified. */
@@ -53,11 +53,11 @@ export abstract class GridSearch<Technique extends string, Config extends Solver
 	#levels: SolveLevel<Technique, Config>[] = []
 
 	/**
-	 * @param size - the number of rows (and of columns)
+	 * @param size - the number of rows and of columns of the grid
 	 * @param givens - the displayed values of the puzzle, `null` for a hidden value; the array is copied
 	 * @param config - the options of the search, with every default value already set
 	 */
-	constructor(size: number, givens: (number | null)[][], config: Config) {
+	constructor(size: GridSize, givens: (number | null)[][], config: Config) {
 		this._size = size
 		this._config = config
 		this._givens = givens.map(row => [...row])

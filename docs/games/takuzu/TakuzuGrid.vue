@@ -24,7 +24,7 @@ onMounted(() => {
 	unsubscribe = takuzu.onChange((event: PuzzleEvent) => {
 		if (event.type === 'grid') {
 			// Reload a new grid
-			size.value = event.size
+			size.value = event.size.rows
 
 		} else {
 			// check for contradictions
@@ -40,7 +40,7 @@ onMounted(() => {
 		solved.value = takuzu.isSolved()
 
 		// Update the cells.
-		cells.value = createGrid(size.value, (row, col) => {
+		cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
 			return {...takuzu.grid[row][col]}
 		})
 
@@ -84,7 +84,7 @@ function nextHint() {
 			takuzu.grid[cell.row][cell.col].contradiction.value = true
 		})
 
-		cells.value = createGrid(size.value, (row, col) => {
+		cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
 			return {...takuzu.grid[row][col]}
 		})
 		return

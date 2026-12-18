@@ -44,7 +44,7 @@ describe('Web Worker recipe - what goes through the messages', () => {
         const game = new Futoshiki().fromPuzzle(response.puzzle)
 
         expect(game.toPuzzle()).toEqual(response.puzzle)
-        expect(game.size).toBe(6)
+        expect(game.getSize()).toEqual({rows: 6, cols: 6})
         expect(solveFutoshiki(game.toPuzzle()).unique).toBe(true)
     })
 

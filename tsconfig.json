@@ -20,4 +20,5 @@
 		"*.config.js",
 		"docs"
 	],
+	"exclude": ["types", "dist"]
 }

@@ -5,7 +5,7 @@
  *
  * Fragments (everything comes from the types and the JSDoc of `src/index.ts`, nothing is written by hand):
  *  - `members-Futoshiki-<section>.md`: the public members of the `Futoshiki` class, one file for each section of the
- *    class (a section is announced in `futoshiki.ts` or in the base class `pigame.facade.ts` by a banner comment
+ *    class (a section is announced in `futoshiki.ts` or in the base class `game.facade.ts` by a banner comment
  *    `// ---- / // Title / // ----`; sections with the same title are merged);
  *  - `fields-<Name>.md`: the fields of an exported interface (type, default, description);
  *  - `type-<Name>.md`: the definition of an exported type alias;

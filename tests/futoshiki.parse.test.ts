@@ -50,7 +50,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
             '3 1 _'
         ))
 
-        expect(f.size).toBe(3)
+        expect(f.getSize()).toEqual({rows: 3, cols: 3})
         expect(givenGrid(f)).toEqual([
             [null, 2, null],
             [null, 3, null],
@@ -94,7 +94,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
             '_ _ _ _ _'
         ))
 
-        expect(f.size).toBe(5)
+        expect(f.getSize()).toEqual({rows: 5, cols: 5})
         expect(givenGrid(f)).toEqual([
             [null, null, null, null, null],
             [3, null, 4, 2, null],
@@ -124,7 +124,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
             '_ _ _ _ _ _'
         ))
 
-        expect(f.size).toBe(6)
+        expect(f.getSize()).toEqual({rows: 6, cols: 6})
         expect(checkAgainst(f, [
             [5, 3, 4, 1, 6, 2],
             [4, 2, 3, 5, 1, 6],
@@ -156,7 +156,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
             '_ _ _ _>3 _ _ _ _'
         ))
 
-        expect(f.size).toBe(9)
+        expect(f.getSize()).toEqual({rows: 9, cols: 9})
         expect(givenGrid(f)[0][0]).toBe(8)
         expect(givenGrid(f)[1]).toEqual([null, null, null, null, 8, null, null, 4, 9])
         expect(givenGrid(f)[8][4]).toBe(3)
@@ -170,7 +170,7 @@ describe('Futoshiki.parse - valid puzzles', () => {
     test('parses the smallest grid, a 3x3 with no clue', () => {
         const f = new Futoshiki().parse(grid3('_ _ _'))
 
-        expect(f.size).toBe(3)
+        expect(f.getSize()).toEqual({rows: 3, cols: 3})
         expect(givenGrid(f)).toEqual([[null, null, null], [null, null, null], [null, null, null]])
     })
 
@@ -408,7 +408,7 @@ describe('Futoshiki.parse - atomicity', () => {
 
         f.parse(valid)
 
-        expect(events).toEqual([{type: 'grid', size: 3}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 3, cols: 3}}])
     })
 
     test('empties the history on a valid text', () => {

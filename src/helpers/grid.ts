@@ -1,4 +1,4 @@
-import type {CellDirection} from "../core/types/game.types"
+import type {CellDirection, GridSize} from "../core/types/game.types"
 
 /** A grid that a function reads and does not change: an array of rows, each row an array of values. */
 type ReadonlyGrid<T> = readonly (readonly T[])[]
@@ -136,17 +136,18 @@ export function filter2D<T>(
 }
 
 /**
- * Builds a square grid, with the value that a function gives for every cell.
+ * Builds a grid, with the value that a function gives for every cell. The grid is not always a square: it has
+ * `size.rows` rows of `size.cols` cells, and the cells are made row by row, from the top left.
  *
- * @param size - the number of rows (and of columns)
+ * @param size - the number of rows and of columns
  * @param callback - receives the row and the column, and gives the value of the cell
  * @returns the new grid
  */
-export function createGrid<T>(size: number, callback: (row: number, col: number) => T): T[][] {
+export function createGrid<T>(size: GridSize, callback: (row: number, col: number) => T): T[][] {
 	const arr: T[][] = []
-	for (let row = 0; row < size; row++) {
+	for (let row = 0; row < size.rows; row++) {
 		const line: T[] = []
-		for (let col = 0; col < size; col++) {
+		for (let col = 0; col < size.cols; col++) {
 			line.push(callback(row, col))
 		}
 		arr.push(line)
@@ -262,20 +263,39 @@ export function getAdjacentCells<T>(grid: ReadonlyGrid<T>, row: number, col: num
 /**
  * Tells if a value is a square grid: an array of `size` rows, each row an array of `size` items. The content of the
  * cells is not checked. It is meant for data that come from outside, so a value that is not an array is accepted as
- * a parameter and answers false.
+ * a parameter and answers false. For a grid that is not a square, see `isGridOfSize`.
  *
  * @param grid - the value to check
- * @param targetSize - the size that the grid must have; 0 (the default) accepts any size
+ * @param targetSize - the size that the grid must have; 0 or nothing (the default) accepts any size
  * @returns true when the grid is square, and has the size asked
  */
-export function isGridSquare(grid: unknown[][], targetSize = 0) {
+export function isGridSquare(grid: unknown[][], targetSize?: number) {
 	if (!Array.isArray(grid)) return false
 
-	const size = grid.length
+	const size = (targetSize !== undefined && targetSize > 0)
+		? targetSize
+		: grid.length
 
-	if (targetSize > 0 && targetSize !== size) return false
+	return isGridOfSize(grid, size, size)
+}
 
-	return grid.every(row => Array.isArray(row) && row.length === size)
+/**
+ * Tells if a value is a grid of `rows` rows, each row an array of `cols` items. The rows and the columns are not
+ * interchangeable, and the content of the cells is not checked. It is meant for data that come from outside, so a
+ * value that is not an array is accepted as a parameter and answers false. A grid with no row has no column to
+ * check: it is a grid of 0 rows, whatever `cols` is.
+ *
+ * @param grid - the value to check
+ * @param rows - the number of rows that the grid must have
+ * @param cols - the number of items that every row must have
+ * @returns true when the grid has the rows and the columns asked
+ */
+export function isGridOfSize(grid: unknown[][], rows: number, cols: number) {
+	if (!Array.isArray(grid)) return false
+
+	if (rows !== grid.length) return false
+
+	return grid.every(row => Array.isArray(row) && row.length === cols)
 }
 
 /**

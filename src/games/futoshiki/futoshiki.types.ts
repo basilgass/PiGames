@@ -3,7 +3,13 @@
 // ---------------------------------------------------------------------------
 
 
-import type {CellTypeBase} from "../../core/types/game.types"
+import type {
+	CellTypeBase,
+	GameConfigBase,
+	GamePuzzleBase,
+	GameSnapshotBase,
+	GameSpec
+} from "../../core/types/game.types"
 
 /** An inequality sign between two neighbour cells, or `null` when there is none. */
 export type FutoshikiInequalityType = '<' | '>' | null
@@ -34,14 +40,10 @@ export interface FutoshikiContradiction {
 	top: boolean,
 }
 /**
- * A puzzle as the solver reads it: three n x n arrays containing the values and
- * the inequality signs (horizontally and vertically).
+ * A puzzle as the solver reads it: the number of rows and of columns (equal, from 3 to 9), and three n x n arrays
+ * containing the values and the inequality signs (horizontally and vertically).
  */
-export interface FutoshikiPuzzle {
-	/** The number of rows (and of columns), from 3 to 9. */
-	size: number,
-	/** The displayed values, `null` for a hidden value. */
-	givens: (number | null)[][],
+export interface FutoshikiPuzzle extends GamePuzzleBase {
 	/** The signs between neighbour cells, each one stored once: on the left (or upper) cell of the pair. */
 	inequalities: {
 		/** The sign between a cell and the cell on its right (`null` on the last column). */
@@ -55,15 +57,9 @@ export interface FutoshikiPuzzle {
  * The whole state of a game, made of numbers, texts and arrays only: it can be saved as JSON and restored with
  * `fromSnapshot`. The solution and the contradictions are not saved, they are computed again.
  */
-export interface FutoshikiSnapshot {
-	/** A name chosen by the caller (the game does not use it). It can be an empty text. */
-	id: string,
+export interface FutoshikiSnapshot extends GameSnapshotBase{
 	/** The puzzle: the displayed values and the signs. */
 	puzzle: FutoshikiPuzzle,
-	/** The values entered by the player (`null` when empty). */
-	userValues: (number | null)[][],
-	/** The notes of the player, one bit mask per cell (see `FutoshikiCell.userCandidates`). */
-	userCandidates: number[][]
 }
 
 // ---------------------------------------------------------------------------
@@ -71,22 +67,13 @@ export interface FutoshikiSnapshot {
 // ---------------------------------------------------------------------------
 
 /** The options of the solver and of the generator. */
-export interface FutoshikiConfig {
+export interface FutoshikiConfig extends GameConfigBase{
 	/**
 	 * Search for the naked subsets (cells of a row or a column sharing the same candidates).
 	 *
 	 * @default true
 	 */
 	subsets: boolean,
-	/**
-	 * The maximum number of guesses of one search, from 0 to 20 (the limit of the game: above it, a puzzle is not a game any more).
-	 * When it is reached, the solver stops without a verdict (`unresolved`) and never claims uniqueness.
-	 * 0 means no guess at all: the logic alone. `solveFutoshiki` called alone has no limit by default.
-	 *
-	 * @default 20
-	 * @throws RangeError when it is not a number from 0 to 20
-	 */
-	maxGuesses: number,
 	/**
 	 * Used by the generator: the weight of each kind of clue when they are shuffled before being hidden.
 	 * The higher the weight, the earlier the clue is tried, so the more likely it is hidden in the final puzzle.
@@ -96,37 +83,11 @@ export interface FutoshikiConfig {
 	 * @default {values: 3, signs: 1}
 	 */
 	clueWeight: {
+		/** The weight of the displayed values. */
 		values: number,
+		/** The weight of the inequality signs. */
 		signs: number
 	},
-	/**
-	 * Used by the solver: list the cells found by the logic in `SolverResult.deductions`.
-	 * Off by default, because the generator calls the solver thousands of times.
-	 *
-	 * @default false
-	 */
-	trackDeductions: boolean,
-	/**
-	 * Used by the generator: the lowest level wanted, from 0 to 6 (see `getDifficulty`). The generator makes
-	 * new puzzles until one reaches the level, with a limit of attempts (`maxAttempts`); when the limit is
-	 * reached, it gives the best puzzle that it made, which can be below the level. Without it (or 0), the first
-	 * puzzle is given. The level must be reachable with the other options: from 2, `maxGuesses` must be at least
-	 * the level minus 1.
-	 *
-	 * @default 0
-	 * @throws RangeError when it is not an integer from 0 to 6
-	 */
-	minDifficulty?: number
-	/**
-	 * Used by the generator: the most puzzles that it makes to reach `minDifficulty`, the first one included.
-	 * From 1 to 20, 10 by default. With 1, the first puzzle is given. Every attempt is a whole generation, so the
-	 * time is multiplied by the number of attempts that are made: lower it with options that make the generation
-	 * slow (a high `maxGuesses` on a large grid). It has no effect without `minDifficulty`.
-	 *
-	 * @default 10
-	 * @throws RangeError when it is not an integer from 1 to 20
-	 */
-	maxAttempts?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -138,7 +99,7 @@ export type FutoshikiDeductionTechnique = 'single' | 'inequality' | 'hidden sing
 
 
 /** The types of the Futoshiki game, for `GameFacade`. */
-export interface FutoshikiSpec {
+export interface FutoshikiSpec extends GameSpec{
 	/** The options of the solver and of the generator. */
 	config: FutoshikiConfig,
 	/** The contradictions of a cell: the same value in the line, and the four signs. */

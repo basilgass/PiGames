@@ -16,7 +16,7 @@ export * from "./helpers/HelpersFunction"
 // ---------------------------------------------------------------------------
 
 /** The base class of the games: the state, the history, the events, the snapshots, the validation and the hints. */
-export {GameFacade} from "./core/pigame.facade"
+export {GameFacade} from "./core/game.facade"
 
 /** The types that a game gives to `GameFacade`, to write a new game. */
 export type {
@@ -29,8 +29,8 @@ export type {
     SolverConfig,
 } from "./core/types/game.types"
 
-/** The types shared by the games: the coordinates, the sides of a cell, and the events of the history. */
-export type {CellDirection, Difficulty, RowCol} from "./core/types/game.types"
+/** The types shared by the games: the coordinates, the size of a grid, the sides of a cell, and the events of the history. */
+export type {CellDirection, Difficulty, GridSize, RowCol} from "./core/types/game.types"
 export type {HintKind, HintType, SolverDeduction, SolverResult} from "./core/types/solver.types"
 export type {
     PuzzleEvent,

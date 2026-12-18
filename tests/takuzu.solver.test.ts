@@ -16,7 +16,7 @@ import {
  * Reading the grids: `0`, `1`, and `_` for an empty cell.
  */
 
-const puzzleOf = (grid: TakuzuGrid): TakuzuPuzzle => ({size: grid.length, givens: grid.map(row => [...row])})
+const puzzleOf = (grid: TakuzuGrid): TakuzuPuzzle => ({rows: grid.length, cols: grid.length, givens: grid.map(row => [...row])})
 const emptyCells = (grid: TakuzuGrid) => grid.flat().filter(v => v === null).length
 
 // ---------------------------------------------------------------------------

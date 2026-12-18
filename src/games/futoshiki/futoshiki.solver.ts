@@ -8,8 +8,8 @@ import {createGrid, every2D, forEach2D, forEachInColumn, forEachInOrthogonal, fo
 import type {RowCol} from "../../core/types/game.types"
 import type {SolveLevel, SolverResult} from "../../core/types/solver.types"
 import {bits} from "../../helpers/bits"
-import {UnsolvableError} from "../../core/pigame.errors"
-import {GridSearch} from "../../core/pigame.search"
+import {UnsolvableError} from "../../core/game.errors"
+import {GridSearch} from "../../core/game.search"
 
 /** The inequalities, as the cells store them: the sign on the right and below a cell. */
 interface Inequalities {
@@ -76,7 +76,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 	 * @param config - the options of the search; the missing ones take their default value
 	 */
 	constructor(puzzle: FutoshikiPuzzle, config?: Partial<FutoshikiConfig>) {
-		super(puzzle.size, puzzle.givens, Object.assign(
+		super({rows: puzzle.rows, cols: puzzle.cols}, puzzle.givens, Object.assign(
 			{}, {
 				subsets: true,
 				maxGuesses: Infinity,
@@ -126,7 +126,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 
 	/** An empty cell can be every value from 1 to n. */
 	protected override _fullMask(): number {
-		return bits.full(this._size)
+		return bits.full(this._size.rows)
 	}
 
 	/** Sets the first grid, and stacks the cells that already have a single value: their value is to remove. */
@@ -179,7 +179,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 	 * @returns true if the grid is resolved
 	 */
 	protected override _isResolved(): boolean {
-		if (this.#counter.singles !== this._size ** 2) return false
+		if (this.#counter.singles !== this._size.rows ** 2) return false
 
 		return every2D(this._candidates, (mask, row, col) => {
 			if (!bits.isSingle(mask)) return false
@@ -201,7 +201,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 	protected override _chooseGuessCell(): RowCol | null {
 		// Search for the cells with the smaller number of candidates (but not unique).
 		let cell: RowCol = {row: -1, col: -1}
-		let count: number = this._size + 1
+		let count: number = this._size.rows + 1
 
 		forEach2D(this._candidates, (mask, row, col) => {
 			if (bits.isSingle(mask)) return
@@ -318,7 +318,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 		const greater = bits.highest(highestMask)
 		if (greater === null) throw new UnsolvableError({row: highestRow, col: highestCol})
 		lowestMask = bits.remove(lowestMask, greater)
-		lowestMask = bits.difference(lowestMask, bits.above(greater, this._size))
+		lowestMask = bits.difference(lowestMask, bits.above(greater, this._size.rows))
 
 		// Check if something has changed.
 		let changed = false
@@ -344,7 +344,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 	 */
 	#cleanHiddenSingles(): boolean {
 		let changed = false
-		for (let i = 0; i < this._size; i++) {
+		for (let i = 0; i < this._size.rows; i++) {
 			// Row
 			const rowChanged = this.#cleanHiddenSinglesDirection(i, 'row')
 			changed = changed || rowChanged
@@ -381,7 +381,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 			once = bits.union(once, mask)
 		})
 
-		if (bits.count(once) !== this._size) throw new UnsolvableError({
+		if (bits.count(once) !== this._size.rows) throw new UnsolvableError({
 			row: direction === 'col' ? 0 : lineIndex,
 			col: direction === 'col' ? lineIndex : 0
 		})
@@ -408,7 +408,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 	 */
 	#cleanSubsets(): boolean {
 		let changed = false
-		for (let i = 0; i < this._size; i++) {
+		for (let i = 0; i < this._size.rows; i++) {
 			const colChange = this.#cleanSubsetsDirection(i, 'col')
 			const rowChange = this.#cleanSubsetsDirection(i, 'row')
 
@@ -433,7 +433,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 		let changed = false
 
 		// List of indices to handle in this "line" (row or col).
-		let indices = bits.full(this._size)
+		let indices = bits.full(this._size.rows)
 
 		const isCol = direction === 'col'
 
@@ -445,7 +445,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 			const mask = isCol
 				? this.#getMaskAt(bitIndex - 1, lineIndex)
 				: this.#getMaskAt(lineIndex, bitIndex - 1)
-			if (bits.isSingle(mask) || bits.count(mask) === this._size) continue
+			if (bits.isSingle(mask) || bits.count(mask) === this._size.rows) continue
 
 			// Search for other mask with the same value.
 			let sameMaskCount = 0
@@ -455,7 +455,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 					? this.#getMaskAt(nextBitIndex - 1, lineIndex)
 					: this.#getMaskAt(lineIndex, nextBitIndex - 1)
 
-				if (bits.isSingle(nextMask) || bits.count(nextMask) === this._size) {
+				if (bits.isSingle(nextMask) || bits.count(nextMask) === this._size.rows) {
 					// Remove from the indices as it's no need to check this one too.
 					indices = bits.remove(indices, nextBitIndex)
 					continue
@@ -486,7 +486,7 @@ class FutoshikiSearch extends GridSearch<FutoshikiDeductionTechnique, FutoshikiC
 			if (sameMaskCount < maskCount) continue
 
 			// sameMaskCount === maskCount => remove to every other cells this mask.
-			for (const lowestIndex of bits.values(bits.full(this._size))) {
+			for (const lowestIndex of bits.values(bits.full(this._size.rows))) {
 
 				const cleanMask = isCol
 					? this.#getMaskAt(lowestIndex - 1, lineIndex)

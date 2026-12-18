@@ -82,7 +82,7 @@ function needingGuess(size: number, count: number): Futoshiki[] {
 function followHints(game: Futoshiki): HintType<FutoshikiDeductionTechnique>[] {
     const hints: HintType<FutoshikiDeductionTechnique>[] = []
 
-    for (let step = 0; step < game.size * game.size; step++) {
+    for (let step = 0; step < game.rows * game.cols; step++) {
         const hint = game.hint()
         if (hint === null) break
 
@@ -342,7 +342,7 @@ describe('hint - after a guess of the player', () => {
         for (const game of needingGuess(6, 3)) {
             const solution = game.getSolution()!
 
-            for (let step = 0; step < game.size * game.size && !game.isSolved(); step++) {
+            for (let step = 0; step < game.rows * game.cols && !game.isSolved(); step++) {
                 const hint = game.hint()
 
                 if (hint === null) {

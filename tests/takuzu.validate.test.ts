@@ -12,7 +12,7 @@ const NO_GIVENS_6 = ['______', '______', '______', '______', '______', '______']
 
 /** A game with the given cells and the values of the player. */
 function game(givens: string[], played: string[] = []): Takuzu {
-    const t = new Takuzu().fromPuzzle({size: givens.length, givens: gridFromText(...givens)})
+    const t = new Takuzu().fromPuzzle({rows: givens.length, cols: givens.length, givens: gridFromText(...givens)})
 
     played.forEach((line, row) => line.split('').forEach((c, col) => {
         if (c !== '_') t.setUserValue(row, col, Number(c))

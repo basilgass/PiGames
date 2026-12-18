@@ -1,11 +1,16 @@
 <script setup lang="ts">
 
-import {Futoshiki, type FutoshikiCell as FutoshikiCellType, type FutoshikiConfig, type PuzzleEvent} from "../../../src"
+import {
+	Futoshiki,
+	type FutoshikiCell as FutoshikiCellType,
+	type FutoshikiConfig,
+	type PuzzleEvent
+} from "../../../src"
 import {onMounted, onUnmounted, ref, shallowRef} from "vue"
 import FutoshikiCell from "./FutoshikiCell.vue"
 import {createGrid, filter2D} from "../../../src/helpers/grid"
 
-const size = ref(7)
+const size = ref<number>(7)
 const futo = new Futoshiki().emptyGrid(size.value)
 
 const cells = shallowRef<FutoshikiCellType[][]>({...futo.grid})
@@ -21,7 +26,7 @@ onMounted(() => {
   unsubscribe = futo.onChange((event: PuzzleEvent) => {
     if (event.type === 'grid') {
       // Reload a new grid
-      size.value = event.size
+      size.value = event.size.rows
     } else {
       // check for contradictions
       futo.validateUserValues()
@@ -35,7 +40,7 @@ onMounted(() => {
     solved.value = futo.isSolved()
 
     // Update the cells.
-    cells.value = createGrid(size.value, (row, col) => {
+    cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
       return {...futo.grid[row][col]}
     })
 
@@ -73,7 +78,7 @@ function nextHint() {
       futo.grid[cell.row][cell.col].contradiction.value = true
     })
 
-    cells.value = createGrid(size.value, (row, col) => {
+    cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
       return {...futo.grid[row][col]}
     })
     return

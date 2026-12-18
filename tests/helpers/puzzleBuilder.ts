@@ -10,7 +10,8 @@ export function emptyPuzzle(size: number): FutoshikiPuzzle {
     const grid = <T>(value: T): T[][] => Array.from({length: size}, () => Array.from({length: size}, () => value))
 
     return {
-        size,
+        rows: size,
+        cols: size,
         givens: grid<number | null>(null),
         inequalities: {
             right: grid<FutoshikiInequalityType>(null),

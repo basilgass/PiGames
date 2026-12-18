@@ -8,8 +8,8 @@ import type {
 } from "./futoshiki.types"
 import {generateFutoshiki} from "./futoshiki.generator"
 import {solveFutoshiki} from "./futoshiki.solver"
-import {GameFacade} from "../../core/pigame.facade"
-import type {CellDirection} from "../../core/types/game.types"
+import {GameFacade} from "../../core/game.facade"
+import type {CellDirection, GridSize} from "../../core/types/game.types"
 import {validateCoordinates, validateInteger} from "../../helpers/validate"
 import type {SolverResult} from "../../core/types/solver.types"
 import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, map2D} from "../../helpers/grid"
@@ -18,9 +18,10 @@ import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, m
  * A Futoshiki game: a grid of cells, with displayed values (givens), inequality signs
  * between neighbour cells, and the values and the notes entered by the player.
  *
- * Rows and columns start at 0. The size of the grid is from 3 to 9.
+ * Rows and columns start at 0. The grid is a square: it has from 3 to 9 rows, and as many columns (`generate` and
+ * `emptyGrid` take the size as a number, or as `{rows, cols}` with equal sides; any other grid is refused).
  *
- * A new game is empty (size 0): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
+ * A new game is empty (0 rows and 0 columns): fill it with `generate`, `parse`, `fromPuzzle`, `fromSnapshot` or `emptyGrid`.
  * The solution is computed on demand and forgotten as soon as the puzzle changes.
  *
  * The game keeps a history of the player's moves (`undo`, `redo`) and tells its changes to the listeners given
@@ -32,9 +33,9 @@ import {createGrid, forEach2D, getAdjacentCells, getOrthogonals, isGridSquare, m
  */
 export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
-	/** The smallest size of a grid. */
+	/** The smallest number of rows, and of columns, of a grid. */
 	protected override _minSize = 3
-	/** The greatest size of a grid. */
+	/** The greatest number of rows, and of columns, of a grid. */
 	protected override _maxSize = 9
 
 	// ---------------------------------------------------------------------------
@@ -60,11 +61,11 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 		if (direction === 'bottom') return this._cells[row][col].bottom
 
 		if (direction === 'top') {
-			validateInteger(row, 1, this._size - 1, 'row')
+			validateInteger(row, 1, this._size.rows - 1, 'row')
 			return this._cells[row - 1][col].bottom
 		}
 		if (direction === 'left') {
-			validateInteger(col, 1, this._size - 1, 'col')
+			validateInteger(col, 1, this._size.cols - 1, 'col')
 			return this._cells[row][col - 1].right
 		}
 
@@ -95,10 +96,10 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 		// The constraint is always on the left or top cell.
 		if (direction === 'right') {
-			if (col + 1 >= this._size) throw new Error("Cannot add sign at the end of a row")
+			if (col + 1 >= this._size.rows) throw new Error("Cannot add sign at the end of a row")
 			this._cells[row][col].right = sign
 		} else {
-			if (row + 1 >= this._size) throw new Error("Cannot add sign at the end of a column")
+			if (row + 1 >= this._size.cols) throw new Error("Cannot add sign at the end of a column")
 			this._cells[row][col].bottom = sign
 		}
 
@@ -221,21 +222,47 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 		}
 	}
 
-	/** Hook: a value of Futoshiki is an integer from 1 to the size of the grid. */
-	protected override _validatePuzzleValue(value: number, size: number): boolean {
+	/**
+	 * Hook: a value of Futoshiki is an integer from 1 to the number of rows of the grid. The cell does not matter. The
+	 * grid is the one of `puzzle` when a puzzle is checked, and the one of the game otherwise.
+	 *
+	 * @param value - the value, an integer
+	 * @param _row - the row of the cell (not used)
+	 * @param _col - the column of the cell (not used)
+	 * @param puzzle - the puzzle that is being checked, if any
+	 * @returns true when the value is from 1 to the number of rows
+	 */
+	protected override _validatePuzzleValue(value: number, _row: number, _col: number, puzzle?: FutoshikiPuzzle): boolean {
+		const size = puzzle?.rows ?? this.rows
 		return value >= 1 && value <= size
 	}
 
 	/**
-	 * Checks the data of a puzzle: the size, the dimensions of the three arrays, the displayed values (0 to the
-	 * size), and the signs (`<`, `>` or `null`, and none on the last column for the right ones, nor on the last
-	 * row for the bottom ones). A puzzle with no solution is a valid puzzle.
+	 * Hook: the grid must be a square, on top of the range of the sizes: a Latin square has as many columns as rows.
+	 *
+	 * @param size - a number, or the rows and the columns
+	 * @returns the size, as rows and columns
+	 * @throws RangeError if a side is out of range (3 to 9), or if the rows and the columns differ
+	 */
+	protected override _validateSize(size: number | GridSize): GridSize {
+		const validated = super._validateSize(size)
+
+		if (validated.rows !== validated.cols) throw new RangeError("Futoshiki needs a square grid")
+
+		return validated
+	}
+
+	/**
+	 * Hook: checks what the facade does not check: the signs are there, the two arrays of signs are squares of the
+	 * size of the puzzle, and every sign is `<`, `>` or `null` (with none on the last column for the right ones,
+	 * nor on the last row for the bottom ones). The displayed values are checked by the facade. A puzzle with no
+	 * solution is a valid puzzle.
 	 *
 	 * @param puzzle - the puzzle
-	 * @returns true when the puzzle is valid, or a text that says what is wrong (it never throws)
+	 * @throws Error if the puzzle is not valid; the message says what is wrong
 	 */
 	protected override _validateExtraPuzzle(puzzle: FutoshikiPuzzle) {
-		const size = puzzle.size
+		const size = puzzle.rows
 
 		if (!puzzle.inequalities?.right || !puzzle.inequalities?.bottom)
 			throw new Error('Puzzle inequalities are missing')
@@ -387,17 +414,19 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 				throw new Error(`Line ${row}, column ${col} : ${reason}`, {cause: e})
 			}
 		}
-		const givens: (number | null)[][] = createGrid(size, (row, col) =>
+
+		const gSize = {rows: size, cols: size}
+		const givens: (number | null)[][] = createGrid(gSize, (row, col) =>
 			at(row * 2 + 1, col * 2 + 1, () => toValue(parsedGrid[row * 2][col * 2])
 			))
-		const bottom: FutoshikiInequalityType[][] = createGrid(size, (row, col) =>
+		const bottom: FutoshikiInequalityType[][] = createGrid(gSize, (row, col) =>
 			at(row * 2 + 2, col * 2 + 1, () => toSign(parsedGrid[row * 2 + 1]?.[col * 2], 'bottom')
 			))
-		const right: FutoshikiInequalityType[][] = createGrid(size, (row, col) =>
+		const right: FutoshikiInequalityType[][] = createGrid(gSize, (row, col) =>
 			at(row * 2 + 1, col * 2 + 2, () => toSign(parsedGrid[row * 2]?.[col * 2 + 1], 'right')
 			))
 
-		return {size, givens, inequalities: {right, bottom}}
+		return {rows: size, cols: size, givens, inequalities: {right, bottom}}
 	}
 
 	/**
@@ -409,11 +438,11 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 	 */
 	protected override _toShare(): string {
 		const output: string[] = []
-		for (let row = 0; row < this._size; row++) {
+		for (let row = 0; row < this._size.rows; row++) {
 			const evenLine: string[] = [] // values and < >
 			const oddLine: string[] = [] // only ^ or v or empty
 
-			for (let col = 0; col < this._size; col++) {
+			for (let col = 0; col < this._size.cols; col++) {
 				const cell = this._cells[row][col]
 				const value = cell.given
 				const right = cell.right === null ? ' ' : cell.right
@@ -425,7 +454,7 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 				oddLine.push(bottom)
 
 				// skip the last column
-				if (col < this._size - 1) {
+				if (col < this._size.cols - 1) {
 					evenLine.push(right)
 					oddLine.push(' ')
 				}
@@ -434,7 +463,7 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 			output.push(evenLine.join(''))
 
 			// Skip the last line
-			if (row < this._size - 1) output.push(oddLine.join(''))
+			if (row < this._size.rows - 1) output.push(oddLine.join(''))
 		}
 
 		return output.join('\n')
@@ -447,6 +476,6 @@ export class Futoshiki extends GameFacade<FutoshikiSpec> {
 
 	/** Hook: the generator of Futoshiki. */
 	protected override _generatePuzzle(config: FutoshikiConfig): FutoshikiPuzzle {
-		return generateFutoshiki(this._size, config)
+		return generateFutoshiki(this._size.rows, config)
 	}
 }

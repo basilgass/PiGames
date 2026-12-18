@@ -1,15 +1,17 @@
 import type {TakuzuCell, TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle, TakuzuSpec} from "./takuzu.types"
 import {generateTakuzu} from "./takuzu.generator"
 import {solveTakuzu} from "./takuzu.solver"
-import {GameFacade} from "../../core/pigame.facade"
+import {GameFacade} from "../../core/game.facade"
 import {forEach2D, getNeighbours, map2D} from "../../helpers/grid"
 import type {SolverResult} from "../../core/types/solver.types"
+import type {GridSize} from "../../core/types/game.types"
 
 /**
  * A Takuzu game (binary puzzle): a grid of 0 and 1 where every row and every column holds as many 0 as 1, no three equal
  * values follow each other, and no two rows (nor two columns) are the same.
  *
- * The size of the grid is an even number from 4 to 20, and rows and columns start at 0. The values are 0 and 1, and
+ * The grid is a square, with an even number of rows from 4 to 20 and as many columns, and rows and columns start at 0.
+ * The size is given as a number, or as `{rows, cols}` with equal sides. The values are 0 and 1, and
  * `null` is an empty cell. The notes of a cell are a mask of the values 0 and 1.
  *
  * The state, the history, the events, the snapshots, the validation, the hints and the notes come from `GameFacade`: see
@@ -17,9 +19,9 @@ import type {SolverResult} from "../../core/types/solver.types"
  */
 export class Takuzu extends GameFacade<TakuzuSpec> {
 
-	/** The smallest size of a grid. */
+	/** The smallest number of rows, and of columns, of a grid. */
 	protected override _minSize = 4
-	/** The greatest size of a grid. */
+	/** The greatest number of rows, and of columns, of a grid. */
 	protected override _maxSize = 20
 
 	// ---------------------------------------------------------------------------
@@ -71,27 +73,27 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		})
 
 		// check the counting
-		for (let i = 0; i < this._size; i++) {
+		for (let i = 0; i < this._size.rows; i++) {
 
 			// Check the rows
 			const rows0 = this._cells[i].filter(cell => this.getCellValue(cell) === 0)
-			if (rows0.length > this._size / 2) {
+			if (rows0.length > this.rows / 2) {
 				rows0.forEach(cell => cell.contradiction.value = true)
 			}
 
 			const rows1 = this._cells[i].filter(cell => this.getCellValue(cell) === 1)
-			if (rows1.length > this._size / 2) {
+			if (rows1.length > this.rows / 2) {
 				rows1.forEach(cell => cell.contradiction.value = true)
 			}
 
 			// check the cols
 			const cols0 = this._cells.map(line => line[i]).filter(cell => this.getCellValue(cell) === 0)
-			if (cols0.length > this._size / 2) {
+			if (cols0.length > this.cols / 2) {
 				cols0.forEach(cell => cell.contradiction.value = true)
 			}
 
 			const cols1 = this._cells.map(line => line[i]).filter(cell => this.getCellValue(cell) === 1)
-			if (cols1.length > this._size / 2) {
+			if (cols1.length > this.cols / 2) {
 				cols1.forEach(cell => cell.contradiction.value = true)
 			}
 
@@ -105,11 +107,11 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		const colString = (col: number) => {
 			return this._cells.map(line => this.getCellValue(line[col])).join('')
 		}
-		for (let row = 0; row < this._size; row++) {
-			for (let nextRow = row + 1; nextRow < this._size; nextRow++) {
+		for (let row = 0; row < this.rows; row++) {
+			for (let nextRow = row + 1; nextRow < this.rows; nextRow++) {
 				const row1 = rowString(row)
 				const row2 = rowString(nextRow)
-				if (row1.length === this._size && row1 === row2) {
+				if (row1.length === this.rows && row1 === row2) {
 					// The two rows has contradictions -> mark them all.
 					this._cells[row].forEach(cell => cell.contradiction.value = true)
 					this._cells[nextRow].forEach(cell => cell.contradiction.value = true)
@@ -118,11 +120,11 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 		}
 
 		// Two cols must not be the same.
-		for (let col = 0; col < this._size; col++) {
-			for (let nextCol = col + 1; nextCol < this._size; nextCol++) {
+		for (let col = 0; col < this.cols; col++) {
+			for (let nextCol = col + 1; nextCol < this.cols; nextCol++) {
 				const col1 = colString(col)
 				const col2 = colString(nextCol)
-				if (col1.length === this._size && col1 === col2) {
+				if (col1.length === this.cols && col1 === col2) {
 					// The two cols has contradictions -> mark them all.
 					this._cells.forEach(line => {
 						line[col].contradiction.value = true
@@ -160,19 +162,24 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 	}
 
 	/**
-	 * Hook: the size must be even, on top of the range of the sizes.
+	 * Hook: the grid must be a square with an even number of rows, on top of the range of the sizes: there are as many
+	 * 0 as 1 in a row, so a row has an even number of cells.
 	 *
-	 * @param size - the size
-	 * @returns the size
-	 * @throws RangeError if the size is out of range or odd
+	 * @param size - a number, or the rows and the columns
+	 * @returns the size, as rows and columns
+	 * @throws RangeError if a side is out of range (4 to 20), if the rows and the columns differ, or if the size is odd
 	 */
-	protected override _validateSize(size: number): number {
-		const validatedSize = super._validateSize(size)
-		if (size % 2 !== 0) throw new RangeError('Puzzle size must be even')
-		return validatedSize
+	protected override _validateSize(size: number | GridSize): GridSize {
+		const validated = super._validateSize(size)
+
+		if (validated.rows !== validated.cols) throw new RangeError("Takuzu needs a square grid")
+
+		if (validated.rows % 2 !== 0) throw new RangeError('Puzzle size must be even')
+
+		return validated
 	}
 
-	/** Hook: a value of Takuzu is 0 or 1. */
+	/** Hook: a value of Takuzu is 0 or 1, in any cell. */
 	protected override _validatePuzzleValue(value: number): boolean {
 		return value === 0 || value === 1
 	}
@@ -232,7 +239,7 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 			throw new Error(`Line ${row + 1}, column ${col + 1} : A value is either 0 or 1 or 'x' or 'o' or 'O' or ' ' or '_'`)
 		})
 
-		return {size, givens: validatedGrid}
+		return {rows: size, cols: size, givens: validatedGrid}
 	}
 
 	/** Hook: the solver of Takuzu. */
@@ -242,6 +249,6 @@ export class Takuzu extends GameFacade<TakuzuSpec> {
 
 	/** Hook: the generator of Takuzu. */
 	protected override _generatePuzzle(config: TakuzuConfig): TakuzuPuzzle {
-		return generateTakuzu(this._size, config)
+		return generateTakuzu(this.rows, config)
 	}
 }

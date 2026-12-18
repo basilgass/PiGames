@@ -27,4 +27,12 @@ jobs:
       - run: npx eslint src tests
       # The tests include the documentation scripts.
       - run: npm run test -- --run
+      # The bundle (dist) and the declarations (types) are not in the repository: they are made here only.
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pigames-build
+          path: |
+            dist
+            types
+          if-no-files-found: error

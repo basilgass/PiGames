@@ -54,7 +54,7 @@ describe('generateFutoshiki - arguments', () => {
     }, 30000)
 
     test('the given size is the size of the puzzle', () => {
-        expect(generateFutoshiki(5).size).toBe(5)
+        expect(generateFutoshiki(5)).toMatchObject({rows: 5, cols: 5})
     })
 })
 
@@ -62,7 +62,7 @@ describe('generateFutoshiki - shape', () => {
     test.each([3, 4, 5, 6])('size %i: grids are size x size and the size is kept', (size) => {
         const puzzle = generate(size)
 
-        expect(puzzle.size).toBe(size)
+        expect(puzzle).toMatchObject({rows: size, cols: size})
         for (const grid of [puzzle.givens, puzzle.inequalities.right, puzzle.inequalities.bottom]) {
             expect(grid).toHaveLength(size)
             grid.forEach(row => expect(row).toHaveLength(size))

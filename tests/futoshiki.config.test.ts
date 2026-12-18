@@ -175,7 +175,7 @@ describe('generate options - the game is not changed when an option is rejected'
         expect(() => game.generate(6, asConfig(config))).toThrow()
 
         expect(game.toPuzzle()).toEqual(before)
-        expect(game.size).toBe(4)
+        expect(game.getSize()).toEqual({rows: 4, cols: 4})
         expect(events).toEqual([])
     })
 })

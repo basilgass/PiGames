@@ -1,8 +1,8 @@
 import type {TakuzuConfig, TakuzuPuzzle} from "./takuzu.types"
 import {solveTakuzu} from "./takuzu.solver"
-import type {Difficulty, RowCol} from "../../core/types/game.types"
+import type {Difficulty, GridSize, RowCol} from "../../core/types/game.types"
 import {forEach2D} from "../../helpers/grid"
-import {type GeneratorSolveResult, PuzzleGenerator} from "../../core/pigame.generator"
+import {type GeneratorSolveResult, PuzzleGenerator} from "../../core/game.generator"
 import {fillTakuzuGrid} from "../../helpers/gridFillers/fillTakuzu"
 
 /** A clue of the puzzle: a displayed value, that the generator may hide. */
@@ -48,7 +48,7 @@ export const TAKUZU_PRESETS: Record<Difficulty, Partial<TakuzuConfig>> = {
  * @throws Error if the size is odd, or if no grid could be built
  */
 export function generateTakuzu(size: number, config?: Partial<TakuzuConfig>): TakuzuPuzzle {
-	return new TakuzuGenerator().generate(size, config)
+	return new TakuzuGenerator().generate({rows: size, cols: size}, config)
 }
 
 /**
@@ -57,10 +57,10 @@ export function generateTakuzu(size: number, config?: Partial<TakuzuConfig>): Ta
  */
 class TakuzuGenerator extends PuzzleGenerator<TakuzuClue, TakuzuPuzzle, TakuzuPuzzle, TakuzuConfig> {
 	/** Builds a random complete grid, and the clues: every value. */
-	protected override _buildState(size: number): { clues: TakuzuClue[]; state: TakuzuPuzzle } {
-		const grid = fillTakuzuGrid(size)
+	protected override _buildState(size: GridSize): { clues: TakuzuClue[]; state: TakuzuPuzzle } {
+		const grid = fillTakuzuGrid(size.rows)
 		const state: TakuzuPuzzle = {
-			size,
+			rows: size.rows, cols: size.cols,
 			givens: grid
 		}
 

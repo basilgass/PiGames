@@ -194,9 +194,9 @@ describe('solveFutoshiki - no solution', () => {
         expect(result.ambiguousCells).toHaveLength(1)
         const {row, col, value: mask} = result.ambiguousCells[0]
         expect(row).toBeGreaterThanOrEqual(0)
-        expect(row).toBeLessThan(p.size)
+        expect(row).toBeLessThan(p.rows)
         expect(col).toBeGreaterThanOrEqual(0)
-        expect(col).toBeLessThan(p.size)
+        expect(col).toBeLessThan(p.cols)
         expect(mask).toBe(0)
     })
 })

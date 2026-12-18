@@ -283,7 +283,7 @@ function difference(a: number, b: number): number {
  * Is `mask` a valid set of values for a game? The only function of this file that checks its parameter.
  *
  * A valid mask is an integer from 0 to 2^31 - 1 (so the bit 31 is never set), and every value that it holds is
- * accepted by `isValid`. The values that a game accepts depend on the game (1 to the size for Futoshiki, 0 and 1
+ * accepted by `isValid`. The values that a game accepts depend on the game (1 to the number of rows for Futoshiki, 0 and 1
  * for Takuzu), so the game gives its own rule. `isValid` is not called for the empty set.
  *
  * validMask(0, () => false)                  = true

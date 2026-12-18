@@ -1,10 +1,10 @@
 import type {FutoshikiConfig, FutoshikiPuzzle} from "./futoshiki.types"
 import {solveFutoshiki} from "./futoshiki.solver"
 import {createGrid, forEach2D} from "../../helpers/grid"
-import type {Difficulty, RowCol} from "../../core/types/game.types"
+import type {Difficulty, GridSize, RowCol} from "../../core/types/game.types"
 import {shuffleWeighted} from "../../helpers/HelpersFunction"
 import {fillGrid} from "../../helpers/gridFillers/fillGrid"
-import {type GeneratorSolveResult, PuzzleGenerator} from "../../core/pigame.generator"
+import {type GeneratorSolveResult, PuzzleGenerator} from "../../core/game.generator"
 
 
 /** A clue that is a displayed value. */
@@ -71,7 +71,7 @@ export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
  * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
  */
 export function generateFutoshiki(size: number, config?: Partial<FutoshikiConfig>): FutoshikiPuzzle {
-	return new FutoshikiGenerator().generate(size, config)
+	return new FutoshikiGenerator().generate({rows: size, cols: size}, config)
 }
 
 /**
@@ -80,15 +80,16 @@ export function generateFutoshiki(size: number, config?: Partial<FutoshikiConfig
  */
 class FutoshikiGenerator extends PuzzleGenerator<FutoshikiClue, FutoshikiPuzzle, FutoshikiPuzzle, FutoshikiConfig> {
 	/** Builds a random complete grid, and the clues: every value, and the sign between every pair of neighbour cells. */
-	protected override _buildState(size: number): { clues: FutoshikiClue[]; state: FutoshikiPuzzle } {
-		const givens = fillGrid(size)
+	protected override _buildState(size: GridSize): { clues: FutoshikiClue[]; state: FutoshikiPuzzle } {
+		const givens = fillGrid(size.rows)
 		const state: FutoshikiPuzzle = {
 			givens,
 			inequalities: {
 				right: createGrid(size, () => null),
 				bottom: createGrid(size, () => null)
 			},
-			size
+			rows: size.rows,
+			cols: size.cols
 		}
 
 		const clues: FutoshikiClue[] = []
@@ -96,13 +97,13 @@ class FutoshikiGenerator extends PuzzleGenerator<FutoshikiClue, FutoshikiPuzzle,
 		forEach2D(givens, (value, row, col) => {
 			clues.push({row, col, value, type: 'value'})
 
-			if (col < size - 1) {
+			if (col < size.cols - 1) {
 				const sign = givens[row][col] > givens[row][col + 1] ? '>' : '<'
 				state.inequalities.right[row][col] = sign
 				clues.push({row, col, value: sign, type: 'right'})
 			}
 
-			if (row < size - 1) {
+			if (row < size.rows - 1) {
 				const sign = givens[row][col] > givens[row + 1][col] ? '>' : '<'
 				state.inequalities.bottom[row][col] = sign
 				clues.push({

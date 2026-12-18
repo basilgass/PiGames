@@ -1,4 +1,4 @@
-import type {GameConfigBase, RowCol} from "./types/game.types"
+import type {GameConfigBase, GridSize, RowCol} from "./types/game.types"
 import {validateInteger} from "../helpers/validate"
 import {shuffleArray} from "../helpers/HelpersFunction"
 
@@ -46,12 +46,12 @@ export abstract class PuzzleGenerator<
 	 * extra search. When no attempt reaches the level, the best one is given (the first of them when several are as
 	 * good).
 	 *
-	 * @param size - the size of the grid; the game says which sizes are valid
+	 * @param size - the number of rows and of columns of the grid; the game says which sizes are valid
 	 * @param config - the options of the solver and of the generator
 	 * @returns the generated puzzle
 	 * @throws RangeError if `minDifficulty` is not an integer from 0 to 6, or `maxAttempts` from 1 to 20
 	 */
-	generate(size: number, config: Partial<Config> = {}): Puzzle {
+	generate(size: GridSize, config: Partial<Config> = {}): Puzzle {
 		const minDifficulty = validateInteger(config.minDifficulty ?? 0, 0, 6, 'difficulty')
 		const maxAttempts = validateInteger(config.maxAttempts ?? 10, 1, 20, 'attempts')
 
@@ -68,11 +68,11 @@ export abstract class PuzzleGenerator<
 	/**
 	 * Generates one puzzle, and rates it.
 	 *
-	 * @param size - the size of the grid
+	 * @param size - the number of rows and of columns of the grid
 	 * @param config - the options of the solver and of the generator
 	 * @returns the puzzle, and its rating (the one of the last search that proved the puzzle unique)
 	 */
-	#generateOne(size: number, config: Partial<Config>): { puzzle: Puzzle, rating: number } {
+	#generateOne(size: GridSize, config: Partial<Config>): { puzzle: Puzzle, rating: number } {
 		const {state, clues} = this._buildState(size)
 		let rating = 0
 
@@ -95,11 +95,11 @@ export abstract class PuzzleGenerator<
 	 * Hook: builds a random complete grid, with every clue displayed. A new data object is made at each call, so the
 	 * puzzles of two attempts never share an array.
 	 *
-	 * @param size - the size of the grid
+	 * @param size - the number of rows and of columns of the grid
 	 * @returns the data to hide the clues from, and the list of all the clues
 	 * @throws Error if the size is not valid for the game, or if no grid could be built
 	 */
-	protected abstract _buildState(size: number): { state: State, clues: Clue[] }
+	protected abstract _buildState(size: GridSize): { state: State, clues: Clue[] }
 
 	/**
 	 * Hook: gives the order in which the clues are tried: the earlier a clue is, the more likely it is hidden. By

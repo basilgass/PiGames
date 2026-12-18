@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {GridSearch} from "../src/core/pigame.search"
-import {UnsolvableError} from "../src/core/pigame.errors"
+import {GridSearch} from "../src/core/game.search"
+import {UnsolvableError} from "../src/core/game.errors"
 import {bits} from "../src/helpers/bits"
 import type {RowCol, SolverConfig} from "../src/core/types/game.types"
 import type {SolveLevel} from "../src/core/types/solver.types"
@@ -28,7 +28,7 @@ class MiniSearch extends GridSearch<MiniTechnique, MiniConfig> {
     restoreCalls = 0
 
     constructor(givens: (number | null)[][], config: Partial<MiniConfig> = {}, readonly restore: RestoreBehaviour = 'works') {
-        super(2, givens, {maxGuesses: Infinity, trackDeductions: false, extra: false, ...config})
+        super({rows: 2, cols: 2}, givens, {maxGuesses: Infinity, trackDeductions: false, extra: false, ...config})
     }
 
     protected override _fullMask(): number {

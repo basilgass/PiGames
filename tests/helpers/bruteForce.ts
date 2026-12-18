@@ -9,7 +9,7 @@ import type {FutoshikiInequalityType, FutoshikiPuzzle} from "../../src/games/fut
  * its only job is to give the answer the real solver is compared to.
  */
 export function bruteForceSolutions(puzzle: FutoshikiPuzzle, limit = 2): number[][][] {
-    const n = puzzle.size
+    const n = puzzle.rows
     // Internally, 0 marks an empty cell: the puzzle itself uses null.
     const grid = puzzle.givens.map(row => row.map(value => value ?? 0))
     const solutions: number[][][] = []
@@ -81,7 +81,7 @@ export function bruteForceSolutions(puzzle: FutoshikiPuzzle, limit = 2): number[
 export function isValidSolution(puzzle: FutoshikiPuzzle, grid: number[][] | null): boolean {
     if (grid === null) return false
 
-    const n = puzzle.size
+    const n = puzzle.rows
     const expected = Array.from({length: n}, (_, i) => i + 1).join(',')
 
     if (grid.length !== n || grid.some(row => row.length !== n)) return false

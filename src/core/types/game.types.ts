@@ -9,6 +9,17 @@ export interface RowCol {
 	col: number
 }
 
+/**
+ * The size of a grid: its number of rows and of columns. A grid is not always a square, but a game can require one
+ * (Futoshiki, Takuzu).
+ */
+export interface GridSize {
+	/** The number of rows. */
+	rows: number,
+	/** The number of columns. */
+	cols: number
+}
+
 /** A cell, with the value that the solver attaches to it. */
 export interface RowColValue {
 	/** The row of the cell, starting at 0. */
@@ -101,12 +112,10 @@ export interface GameConfigBase extends SolverConfig {
 }
 
 /**
- * The puzzle alone, without what the player entered: the size and the displayed values. A game adds what else
- * defines its puzzle (the signs of Futoshiki).
+ * The puzzle alone, without what the player entered: the number of rows and of columns, and the displayed values. A
+ * game adds what else defines its puzzle (the signs of Futoshiki, the regions of Tectonic).
  */
-export interface GamePuzzleBase {
-	/** The number of rows (and of columns). */
-	size: number,
+export interface GamePuzzleBase extends GridSize {
 	/** The displayed values, by row then by column; `null` for a hidden value. */
 	givens: (number | null)[][]
 }

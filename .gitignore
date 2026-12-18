@@ -10,3 +10,6 @@ coverage
 yarn.lock
 docs/.vitepress/cache
 docs/.vitepress/dist
+types/
+dist
+*.tsbuildinfo

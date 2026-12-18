@@ -10,7 +10,7 @@ import type {PuzzleEvent, PuzzleGridEvent, PuzzleUserEvent, RecordItem} from "..
  *       per kind ('value' or 'candidate'), from the value before the call to the value after it. The cells that
  *       come back to their first value are not listed, and nothing is sent when no entry is left. The entries
  *       are frozen.
- *   { type: 'grid', size }
+ *   { type: 'grid', size: {rows, cols} }
  *       the whole game has been replaced (emptyGrid, generate, parse, fromPuzzle, fromSnapshot). It is sent once,
  *       when the game is complete and the history is empty.
  *
@@ -647,7 +647,7 @@ describe('events - a listener that fails', () => {
         })
 
         expect(() => game.emptyGrid(4)).not.toThrow()
-        expect(game.size).toBe(4)
+        expect(game.getSize()).toEqual({rows: 4, cols: 4})
     })
 
     test('every failure is written', () => {
@@ -673,7 +673,7 @@ describe('events - the whole game is replaced', () => {
 
         game.emptyGrid(4)
 
-        expect(events).toEqual([{type: 'grid', size: 4}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 4, cols: 4}}])
     })
 
     test('generate sends one grid event, when the puzzle is complete', () => {
@@ -684,7 +684,7 @@ describe('events - the whole game is replaced', () => {
 
         game.generate(4, {maxGuesses: 2})
 
-        expect(events).toEqual([{type: 'grid', size: 4}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 4, cols: 4}}])
         // An empty grid has many solutions: a unique one means that the clues were already in place.
         expect(seen).toEqual([true])
     })
@@ -706,7 +706,7 @@ describe('events - the whole game is replaced', () => {
 
         game.parse(text('1 2 3', '     ', '2 3 1', '     ', '3 _ _'))
 
-        expect(events).toEqual([{type: 'grid', size: 3}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 3, cols: 3}}])
         expect(solutions).toEqual([[[1, 2, 3], [2, 3, 1], [3, 1, 2]]])
     })
 
@@ -729,7 +729,7 @@ describe('events - the whole game is replaced', () => {
 
         game.fromPuzzle(source.toPuzzle())
 
-        expect(events).toEqual([{type: 'grid', size: 3}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 3, cols: 3}}])
         expect(seen).toEqual([source.share()])
     })
 
@@ -751,7 +751,7 @@ describe('events - the whole game is replaced', () => {
 
         game.fromSnapshot(source.toSnapshot())
 
-        expect(events).toEqual([{type: 'grid', size: 3}])
+        expect(events).toEqual([{type: 'grid', size: {rows: 3, cols: 3}}])
         expect(seen).toEqual([{value: 2, notes: [1], contradiction: true, canUndo: false}])
     })
 
@@ -788,7 +788,7 @@ describe('events - the whole game is replaced', () => {
         game.generate(6, {maxGuesses: 2})
         game.emptyGrid(4)
 
-        expect(events.map(event => gridEvent(event).size)).toEqual([6, 4])
+        expect(events.map(event => gridEvent(event).size)).toEqual([{rows: 6, cols: 6}, {rows: 4, cols: 4}])
     })
 })
 
@@ -811,7 +811,7 @@ describe('events - a replacement that fails', () => {
         expect(() => game.emptyGrid(2)).toThrow(RangeError)
 
         expect(events).toHaveLength(0)
-        expect(game.size).toBe(3)
+        expect(game.getSize()).toEqual({rows: 3, cols: 3})
         expect(game.grid[2][1].userValue).toBe(1)
     })
 

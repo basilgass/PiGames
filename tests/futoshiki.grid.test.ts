@@ -65,7 +65,7 @@ describe('Futoshiki - building a puzzle by hand', () => {
     test('emptyGrid creates a size x size grid with no given, no value and no sign', () => {
         const f = new Futoshiki().emptyGrid(4)
 
-        expect(f.size).toBe(4)
+        expect(f.getSize()).toEqual({rows: 4, cols: 4})
         expect(f.grid).toHaveLength(4)
         f.grid.forEach((line, row) => {
             expect(line).toHaveLength(4)
@@ -158,8 +158,24 @@ describe('Futoshiki - building a puzzle by hand', () => {
 
 describe('Futoshiki - generation', () => {
     test('a new game is empty: the constructor does not generate anything', () => {
-        expect(new Futoshiki().size).toBe(0)
+        expect(new Futoshiki().getSize()).toEqual({rows: 0, cols: 0})
         expect(new Futoshiki().grid).toEqual([])
+    })
+
+    test.each([
+        [{rows: 3, cols: 4}],
+        [{rows: 5, cols: 3}]
+    ])('generate and emptyGrid reject a grid that is not a square: %o', (size) => {
+        const game = new Futoshiki().emptyGrid(4)
+
+        expect(() => new Futoshiki().generate(size)).toThrow(/Futoshiki needs a square grid/)
+        expect(() => game.emptyGrid(size)).toThrow(/Futoshiki needs a square grid/)
+        expect(game.getSize()).toEqual({rows: 4, cols: 4})
+    })
+
+    test('a size given as an object is accepted when it is a square', () => {
+        expect(new Futoshiki().emptyGrid({rows: 4, cols: 4}).getSize()).toEqual({rows: 4, cols: 4})
+        expect(new Futoshiki().generate({rows: 3, cols: 3}, {maxGuesses: 2}).getSize()).toEqual({rows: 3, cols: 3})
     })
 
     test('generate rejects a size outside 3..9', () => {
@@ -173,16 +189,16 @@ describe('Futoshiki - generation', () => {
         const f = new Futoshiki().generate(size)
         const puzzle = f.toPuzzle()
 
-        expect(f.size).toBe(size)
+        expect(f.getSize()).toEqual({rows: size, cols: size})
         expect(f.grid).toHaveLength(size)
-        expect(puzzle.size).toBe(size)
+        expect(puzzle).toMatchObject({rows: size, cols: size})
         expect(solveFutoshiki(puzzle).unique).toBe(true)
     })
 
     test('generate replaces the previous grid', () => {
         const f = new Futoshiki().generate(5).generate(3)
 
-        expect(f.size).toBe(3)
+        expect(f.getSize()).toEqual({rows: 3, cols: 3})
         expect(f.grid).toHaveLength(3)
         expect(f.grid[0]).toHaveLength(3)
     })
@@ -191,7 +207,8 @@ describe('Futoshiki - generation', () => {
 describe('Futoshiki - toPuzzle', () => {
     test('converts a parsed puzzle', () => {
         expect(sample().toPuzzle()).toEqual({
-            size: 3,
+            rows: 3,
+            cols: 3,
             givens: [
                 [1, 2, 3],
                 [2, 3, 1],
@@ -223,7 +240,7 @@ describe('Futoshiki - toPuzzle', () => {
     test('returns n x n arrays, with no sign leaving the grid', () => {
         const puzzle = new Futoshiki().generate(5).toPuzzle()
 
-        expect(puzzle.size).toBe(5)
+        expect(puzzle).toMatchObject({rows: 5, cols: 5})
         for (const grid of [puzzle.givens, puzzle.inequalities.right, puzzle.inequalities.bottom]) {
             expect(grid).toHaveLength(5)
             grid.forEach(line => expect(line).toHaveLength(5))
@@ -244,7 +261,7 @@ describe('Futoshiki - toPuzzle', () => {
     test('has exactly the fields a solver needs', () => {
         const puzzle = sample().toPuzzle()
 
-        expect(Object.keys(puzzle).sort()).toEqual(['givens', 'inequalities', 'size'])
+        expect(Object.keys(puzzle).sort()).toEqual(['cols', 'givens', 'inequalities', 'rows'])
         expect(Object.keys(puzzle.inequalities).sort()).toEqual(['bottom', 'right'])
     })
 
@@ -262,6 +279,6 @@ describe('Futoshiki - toPuzzle', () => {
     })
 
     test('returns an empty puzzle when no grid exists yet', () => {
-        expect(new Futoshiki().toPuzzle()).toEqual({size: 0, givens: [], inequalities: {right: [], bottom: []}})
+        expect(new Futoshiki().toPuzzle()).toEqual({rows: 0, cols: 0, givens: [], inequalities: {right: [], bottom: []}})
     })
 })

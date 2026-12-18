@@ -1,3 +1,5 @@
+import type {GridSize} from "../core/types/game.types"
+
 /**
  * Checks that a number is an integer in a range, and gives it back.
  *
@@ -17,27 +19,28 @@ export function validateInteger(value: number, min: number, max: number, name: s
 }
 
 /**
- * Checks the size of a grid: an integer from `min` to `max`.
+ * Checks one side of a grid, its number of rows or of columns: an integer from `min` to `max`.
  *
- * @param size - the size
- * @param min - the smallest size of the game
- * @param max - the greatest size of the game
+ * @param size - the number of rows, or of columns
+ * @param min - the smallest number of rows, and of columns, of the game
+ * @param max - the greatest number of rows, and of columns, of the game
  * @returns `size`
- * @throws RangeError if the size is not valid
+ * @throws RangeError if the number is not valid
  */
 export function validateSize(size: number, min: number, max: number): number {
     return validateInteger(size, min, max, 'size')
 }
 
 /**
- * Checks that a cell is inside the grid.
+ * Checks that a cell is inside the grid. The row is checked against the number of rows, and the column against the
+ * number of columns.
  *
- * @param size - the size
+ * @param size - the number of rows and of columns of the grid
  * @param row - the row
  * @param col - the column
- * @throws if the row or the column is not an integer between 0 and size - 1
+ * @throws RangeError if the row is not an integer between 0 and `rows` - 1, or the column between 0 and `cols` - 1
  */
-export function validateCoordinates(size: number, row: number, col: number): void {
-    validateInteger(row, 0, size - 1, 'row')
-    validateInteger(col, 0, size - 1, 'col')
+export function validateCoordinates(size:  GridSize, row: number, col: number): void {
+    validateInteger(row, 0, size.rows - 1, 'row')
+    validateInteger(col, 0, size.cols - 1, 'col')
 }

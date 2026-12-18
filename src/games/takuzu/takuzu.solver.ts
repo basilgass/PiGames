@@ -2,8 +2,8 @@ import type {TakuzuConfig, TakuzuDeductionTechnique, TakuzuPuzzle} from "./takuz
 import type {SolveLevel, SolverResult} from "../../core/types/solver.types"
 import type {CellDirection, RowCol} from "../../core/types/game.types"
 import {createGrid, forEach2D, getAdjacentCells, getNeighbours, type GridCellAdjacent} from "../../helpers/grid"
-import {UnsolvableError} from "../../core/pigame.errors"
-import {GridSearch} from "../../core/pigame.search"
+import {UnsolvableError} from "../../core/game.errors"
+import {GridSearch} from "../../core/game.search"
 import {bits} from "../../helpers/bits"
 
 const FULL_MASK = bits.fromValues([0, 1])
@@ -32,6 +32,7 @@ export function solveTakuzu(puzzle: TakuzuPuzzle, config?: Partial<TakuzuConfig>
  * the empty cell with the most filled cells around it is guessed, first with 0, then with 1.
  */
 class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
+	#dim = 0
 
 	/** The counters of the current grid. */
 	#counter: {
@@ -52,7 +53,7 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 	 * @param config - the options of the search; the missing ones take their default value
 	 */
 	constructor(puzzle: TakuzuPuzzle, config?: Partial<TakuzuConfig>) {
-		super(puzzle.size, puzzle.givens, Object.assign(
+		super({rows: puzzle.rows, cols: puzzle.cols}, puzzle.givens, Object.assign(
 			{}, {
 				bigHoles: true,
 				maxGuesses: Infinity,
@@ -60,14 +61,16 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 			}, config
 		))
 
+		this.#dim = puzzle.rows
+
 		this._candidates = []
 
 		this.#counter = {
 			singles: 0,
-			row0Count: new Array<number>(this._size).fill(0),
-			row1Count: new Array<number>(this._size).fill(0),
-			col0Count: new Array<number>(this._size).fill(0),
-			col1Count: new Array<number>(this._size).fill(0),
+			row0Count: new Array<number>(this.#dim).fill(0),
+			row1Count: new Array<number>(this.#dim).fill(0),
+			col0Count: new Array<number>(this.#dim).fill(0),
+			col1Count: new Array<number>(this.#dim).fill(0),
 		}
 	}
 
@@ -125,22 +128,22 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 	 * @returns true if the grid is resolved
 	 */
 	protected override _isResolved(): boolean {
-		const n = this._size / 2
+		const n = this.#dim / 2
 		if (this.#counter.row0Count.some(count => count !== n)) return false
 		if (this.#counter.row1Count.some(count => count !== n)) return false
 		if (this.#counter.col0Count.some(count => count !== n)) return false
 		if (this.#counter.col1Count.some(count => count !== n)) return false
 
 		// Two rows must not be the same.
-		for (let row = 0; row < this._size; row++) {
-			for (let nextRow = row + 1; nextRow < this._size; nextRow++) {
+		for (let row = 0; row < this.#dim; row++) {
+			for (let nextRow = row + 1; nextRow < this.#dim; nextRow++) {
 				if (this.#rowString(row) === this.#rowString(nextRow)) return false
 			}
 		}
 
 		// Two cols must not be the same.
-		for (let col = 0; col < this._size; col++) {
-			for (let nextCol = col + 1; nextCol < this._size; nextCol++) {
+		for (let col = 0; col < this.#dim; col++) {
+			for (let nextCol = col + 1; nextCol < this.#dim; nextCol++) {
 				if (this.#colString(col) === this.#colString(nextCol)) return false
 			}
 		}
@@ -278,23 +281,23 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 	#cleanRemainingValues(): boolean {
 		let changed = false
 
-		for (let i = 0; i < this._size; i++) {
-			if (this.#counter.row0Count[i] === this._size / 2) {
+		for (let i = 0; i < this.#dim; i++) {
+			if (this.#counter.row0Count[i] === this.#dim / 2) {
 				const localChanged = this.#cleanFillWith('row', i, 1)
 				changed = changed || localChanged
 			}
 
-			if (this.#counter.row1Count[i] === this._size / 2) {
+			if (this.#counter.row1Count[i] === this.#dim / 2) {
 				const localChanged = this.#cleanFillWith('row', i, 0)
 				changed = changed || localChanged
 			}
 
-			if (this.#counter.col0Count[i] === this._size / 2) {
+			if (this.#counter.col0Count[i] === this.#dim / 2) {
 				const localChanged = this.#cleanFillWith('col', i, 1)
 				changed = changed || localChanged
 			}
 
-			if (this.#counter.col1Count[i] === this._size / 2) {
+			if (this.#counter.col1Count[i] === this.#dim / 2) {
 				const localChanged = this.#cleanFillWith('col', i, 0)
 				changed = changed || localChanged
 			}
@@ -367,10 +370,10 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 			direction === 'row' ? this.#counter.row1Count : this.#counter.col1Count
 		]
 
-		for (let i = 0; i < this._size; i++) {
+		for (let i = 0; i < this.#dim; i++) {
 
 			for (let value of [0, 1]) {
-				const remainingValue = this._size / 2 - lineCount[value][i]
+				const remainingValue = this.#dim / 2 - lineCount[value][i]
 				if (remainingValue === 1) {
 					const str = direction === 'row' ? this.#rowString(i) : this.#colString(i)
 					const complement = 1 - value
@@ -449,10 +452,10 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 	 */
 	#initGrid(grid: number[][]) {
 		this.#counter.singles = 0
-		this.#counter.row0Count = new Array<number>(this._size).fill(0)
-		this.#counter.row1Count = new Array<number>(this._size).fill(0)
-		this.#counter.col0Count = new Array<number>(this._size).fill(0)
-		this.#counter.col1Count = new Array<number>(this._size).fill(0)
+		this.#counter.row0Count = new Array<number>(this.#dim).fill(0)
+		this.#counter.row1Count = new Array<number>(this.#dim).fill(0)
+		this.#counter.col0Count = new Array<number>(this.#dim).fill(0)
+		this.#counter.col1Count = new Array<number>(this.#dim).fill(0)
 
 		this._candidates = createGrid(this._size, (row, col) => {
 			const mask = grid[row][col]
@@ -528,7 +531,7 @@ class TakuzuSearch extends GridSearch<TakuzuDeductionTechnique, TakuzuConfig> {
 	 * @throws UnsolvableError if a rule is broken
 	 */
 	#cellRaiseContradiction(row: number, col: number) {
-		const max = this._size / 2
+		const max = this.#dim / 2
 
 		// Counters
 		if (
