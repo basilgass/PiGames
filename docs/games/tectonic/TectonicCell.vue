@@ -5,11 +5,22 @@ import {bits} from "../../../src/helpers/bits"
 import type {TectonicCell as TectonicCellType} from "../../../src/games/tectonic/tectonic.types"
 
 const props = defineProps<{
-	size: number,
 	cell: TectonicCellType,
 	highlight: number,
-	showErrors: boolean
+	showErrors: boolean,
+	colorsByRegion: Map<number,number> | undefined
 }>()
+
+const color = computed(()=>{
+	return colors[props.colorsByRegion?.get(props.cell.region)??0]
+})
+
+const colors = [
+	'bg-sky-400/25',
+	'bg-amber-500/25',
+	'bg-teak-500/25',
+	'bg-pink-400/25'
+]
 
 
 const cellValue = computed(() => {
@@ -41,11 +52,15 @@ const emit = defineEmits<{
 	>
 		<div
 			class="w-full h-full grid place-items-center"
-			:class="{
-				'bg-green-900/50': isGiven,
-				'opacity-50': isCandidate,
-				'bg-red-600': showErrors && cell.contradiction.value
-			}"
+			:style="`background-color: ${color}`"
+			:class="[
+				{
+					'font-bold': isGiven,
+					'opacity-50': isCandidate,
+					'bg-red-600': showErrors && cell.contradiction.value
+				},
+				color
+			]"
 		>
 			{{ cellValue }}
 		</div>

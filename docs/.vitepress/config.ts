@@ -27,6 +27,8 @@ export default defineConfig({
 					{ text: "Hanji", link: "/games/hanji/" },
 					{ text: "Takuzu", link: "/games/takuzu/" },
 					{ text: "Takuzu - API", link: "/games/takuzu/api" },
+					{ text: "Tectonic", link: "/games/tectonic/" },
+					{ text: "Tectonic - API", link: "/games/tectonic/api" },
 				]},
 		],
 	},

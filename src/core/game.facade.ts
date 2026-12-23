@@ -1042,7 +1042,9 @@ export abstract class GameFacade<Spec extends GameSpec> {
 	/**
 	 * Gets the level of the puzzle: 0 when the logic alone solves it, then the levels that depend on the game:
 	 * - Futoshiki, from 0 to 6: 1 when the logic needs the subsets, then 2 to 6 for 1, 2, 3, 4 and 5 or more guesses;
-	 * - Takuzu, from 0 to 5: 1 to 5 for 1, 2, 3, 4 and 5 or more guesses.
+	 * - Takuzu, from 0 to 5: 1 to 5 for 1, 2, 3, 4 and 5 or more guesses;
+	 * - Tectonic, from 0 to 5: 0 to 2 for the logic alone (1 when it needs the technique `neighbour`, 1 more for
+	 * `subset`), then 3 to 5 for 1, 2, and 3 or more guesses.
 	 *
 	 * The level is the one of the puzzle (the displayed values), not of what the player entered. It comes from the
 	 * same search as the solution: it is computed on the first call and kept until the puzzle changes (a given, a

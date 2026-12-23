@@ -1,13 +1,19 @@
 <script setup lang="ts">
 
-import {onMounted, ref, useTemplateRef} from "vue"
+import {computed, onMounted, ref, useTemplateRef} from "vue"
 import {type Difficulty} from "../../../src"
-import type TectonicGrid from "./TectonicGrid.vue"
+import TectonicGrid from "./TectonicGrid.vue"
 import {TECTONIC_PRESETS} from "../../../src/games/tectonic/tectonic.generator"
 
 const puzzle = useTemplateRef<typeof TectonicGrid>('grid')
 
-const size = ref(8)
+const sizeStr = ref<string>('5x5')
+const size = computed(() => {
+	const [rows, cols] = sizeStr.value.split('x').map(Number)
+
+	return {rows, cols}
+})
+
 const difficulties = Object.keys(TECTONIC_PRESETS) as Difficulty[]
 const puzzleDifficulty = ref<Difficulty>('medium')
 
@@ -40,13 +46,13 @@ onMounted(() => {
 					<h4>size</h4>
 					<div class="flex gap-2">
 						<button
-							v-for="i in 8"
+							v-for="i in ['5x5','5x6','6x6','7x6', '8x10', '10x12', '12x12']"
 							:key="`size-${i}`"
 							class="border rounded cursor-pointer px-1"
-							:class="size===i*2 + 4?'bg-slate-600':''"
-							@click="size=i*2 + 4"
+							:class="i===sizeStr ?'bg-slate-600':''"
+							@click="sizeStr=i"
 						>
-							{{ i * 2 + 4 }}
+							{{ i }}
 						</button>
 					</div>
 				</div>

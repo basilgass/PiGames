@@ -31,18 +31,21 @@ type FutoshikiClue = FutoshikiValueClue | FutoshikiSignClue
  * `Partial<FutoshikiConfig>`: give it as it is, or spread it to change one option
  * (`{...FUTOSHIKI_PRESETS.hard, maxGuesses: 1}`).
  *
- * - `easy`: logic without subsets; many values, few signs
- * - `medium`: logic with subsets; as many values as signs
- * - `hard`: logic with subsets; few values, many signs
+ * - `easy`: logic without subsets and with no guess; many values, few signs
+ * - `medium`: logic with subsets and with no guess; as many values as signs
+ * - `hard`: logic with subsets and with no guess; few values, many signs
  * - `expert`: at most 2 guesses; few values, many signs
+ *
+ * `maxGuesses` is a ceiling and the game gives 20 when an option says nothing: the first three presets say
+ * `maxGuesses: 0`, so that no puzzle of them needs a guess.
  *
  * The preset sets what the solver is allowed to do, not the level that the puzzle really needs: on small grids
  * (3 to 5) the levels get mixed up, and `hard` often gives an easy puzzle. `maxGuesses` is a ceiling, not a minimum.
  */
 export const FUTOSHIKI_PRESETS: Record<Difficulty, Partial<FutoshikiConfig>> = {
-	easy: {subsets: false, clueWeight: {values: 1, signs: 3}},
-	medium: {subsets: true, clueWeight: {values: 1, signs: 1}},
-	hard: {subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
+	easy: {maxGuesses: 0, subsets: false, clueWeight: {values: 1, signs: 3}},
+	medium: {maxGuesses: 0, subsets: true, clueWeight: {values: 1, signs: 1}},
+	hard: {maxGuesses: 0, subsets: true, minDifficulty: 1, clueWeight: {values: 3, signs: 1}},
 	expert: {maxGuesses: 2, minDifficulty: 2, clueWeight: {values: 3, signs: 1}}
 }
 

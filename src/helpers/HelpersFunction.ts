@@ -13,13 +13,14 @@
 // }
 //
 /**
- * Gives one item of a list, chosen at random.
+ * Gives one item of a list, chosen at random (every item has the same chance). The list is not changed.
  *
  * @param arr - the list
- * @returns an item, or `null` when the list is empty
+ * @returns an item of the list
+ * @throws Error if the list is empty
  */
-export function randomItem(arr: any[]): any {
-    if (arr.length === 0) return null
+export function randomItem<T>(arr: T[]): T {
+    if (arr.length === 0) throw new Error('Cannot get a random item from an empty array.')
 
     return arr[Math.floor(Math.random() * arr.length)]
 }

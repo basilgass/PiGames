@@ -9,9 +9,10 @@
  *    `// ---- / // Title / // ----`; sections with the same title are merged);
  *  - `fields-<Name>.md`: the fields of an exported interface (type, default, description);
  *  - `type-<Name>.md`: the definition of an exported type alias;
- *  - `functions.md` and `functions-Takuzu.md`: the exported functions of each game (`solveFutoshiki`, `rateDifficulty`,
- *    `solveTakuzu`);
- *  - `presets.md` and `presets-Takuzu.md`: the options of each preset of `FUTOSHIKI_PRESETS` and `TAKUZU_PRESETS`.
+ *  - `functions.md`, `functions-Takuzu.md` and `functions-Tectonic.md`: the exported functions of each game
+ *    (`solveFutoshiki`, `rateDifficulty`, `solveTakuzu`, `solveTectonic`);
+ *  - `presets.md`, `presets-Takuzu.md` and `presets-Tectonic.md`: the options of each preset of `FUTOSHIKI_PRESETS`,
+ *    `TAKUZU_PRESETS` and `TECTONIC_PRESETS`.
  *
  * A member without a JSDoc description is not listed: the coverage is printed instead, so that the gaps show up in the
  * console and not as empty rows in the site.
@@ -207,6 +208,7 @@ function classFragments(name) {
 
 const sectionTitles = classFragments('Futoshiki')
 classFragments('Takuzu')
+classFragments('Tectonic')
 
 // ── interfaces and type aliases ──────────────────────────────────────────────
 
@@ -275,6 +277,7 @@ for (const [name, symbol] of exported) {
 const GAMES = [
     {name: 'Futoshiki', folder: '/futoshiki/', presets: 'FUTOSHIKI_PRESETS', functionsFile: 'functions.md', presetsFile: 'presets.md'},
     {name: 'Takuzu', folder: '/takuzu/', presets: 'TAKUZU_PRESETS', functionsFile: 'functions-Takuzu.md', presetsFile: 'presets-Takuzu.md'},
+    {name: 'Tectonic', folder: '/tectonic/', presets: 'TECTONIC_PRESETS', functionsFile: 'functions-Tectonic.md', presetsFile: 'presets-Tectonic.md'},
 ]
 
 for (const game of GAMES) {

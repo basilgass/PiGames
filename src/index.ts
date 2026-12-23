@@ -1,7 +1,7 @@
 /**
  * Entry point of the library: everything that a user of `pigames` can import.
  *
- * The games are classes (`Futoshiki`, `Takuzu`) built on `GameFacade`, and the helpers they are built on stay
+ * The games are classes (`Futoshiki`, `Takuzu`, `Tectonic`) built on `GameFacade`, and the helpers they are built on stay
  * internal (`bits`, `grid`, `validate`).
  */
 
@@ -86,3 +86,27 @@ export type {
     TakuzuSnapshot,
     TakuzuSpec,
 } from "./games/takuzu/takuzu.types"
+
+// ---------------------------------------------------------------------------
+// Tectonic
+// ---------------------------------------------------------------------------
+
+/** The game: the only class that an interface needs. */
+export {Tectonic} from "./games/tectonic/tectonic"
+
+/** The presets of difficulty for `Tectonic.generate`. */
+export {TECTONIC_PRESETS} from "./games/tectonic/tectonic.generator"
+
+/** The solver, for the code that needs to solve or to rate a puzzle without a game. */
+export {solveTectonic} from "./games/tectonic/tectonic.solver"
+
+/** The types of the data that the game gives and receives. */
+export type {
+    TectonicCell,
+    TectonicConfig,
+    TectonicContradiction,
+    TectonicDeductionTechnique,
+    TectonicPuzzle,
+    TectonicSnapshot,
+    TectonicSpec,
+} from "./games/tectonic/tectonic.types"

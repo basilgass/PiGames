@@ -3,6 +3,7 @@ import {
     createGrid,
     every2D,
     filter2D,
+    find2D,
     forEach2D,
     forEachInColumn,
     forEachInOrthogonal,
@@ -554,6 +555,56 @@ describe('filter2D', () => {
             {value: null, row: 1, col: 1}
         ])
         expect(filter2D(mixed, value => value === 0)).toEqual([{value: 0, row: 0, col: 0}])
+    })
+})
+
+describe('find2D', () => {
+    test('gives the first cell that the callback accepts, by row then by column, with its place and its value', () => {
+        expect(find2D(grid, value => value % 2 === 0)).toEqual({row: 0, col: 1, cell: 2})
+        expect(find2D(grid, value => value > 6)).toEqual({row: 2, col: 0, cell: 7})
+    })
+
+    test('gives null when no cell is accepted', () => {
+        expect(find2D(grid, () => false)).toBeNull()
+        expect(find2D(grid, value => value > 9)).toBeNull()
+    })
+
+    test('gives null for an empty grid', () => {
+        expect(find2D([], () => true)).toBeNull()
+        expect(find2D([[], []], () => true)).toBeNull()
+    })
+
+    test('stops at the first cell that is accepted', () => {
+        const callback = vi.fn((value: number) => value === 5)
+        find2D(grid, callback)
+
+        expect(callback).toHaveBeenCalledTimes(5)
+    })
+
+    test('the callback receives the value, the coordinates and the grid', () => {
+        const callback = vi.fn(() => false)
+        find2D(grid, callback)
+
+        expect(callback).toHaveBeenCalledTimes(9)
+        expect(callback).toHaveBeenNthCalledWith(1, 1, 0, 0, grid)
+        expect(callback).toHaveBeenNthCalledWith(9, 9, 2, 2, grid)
+    })
+
+    test('finds a cell whose value is 0 or null', () => {
+        expect(find2D([[1, 0], [2, 3]], value => value === 0)).toEqual({row: 0, col: 1, cell: 0})
+        expect(find2D([[1, 2], [null, 3]], value => value === null)).toEqual({row: 1, col: 0, cell: null})
+    })
+
+    test('finds a cell on a grid that is not a square', () => {
+        expect(find2D([[1, 2, 3, 4], [5, 6, 7, 8]], value => value === 7)).toEqual({row: 1, col: 2, cell: 7})
+    })
+
+    test('does not modify the grid', () => {
+        const copy = grid.map(row => [...row])
+
+        find2D(grid, () => true)
+
+        expect(grid).toEqual(copy)
     })
 })
 

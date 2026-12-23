@@ -73,7 +73,7 @@ export abstract class PuzzleGenerator<
 	 * @returns the puzzle, and its rating (the one of the last search that proved the puzzle unique)
 	 */
 	#generateOne(size: GridSize, config: Partial<Config>): { puzzle: Puzzle, rating: number } {
-		const {state, clues} = this._buildState(size)
+		const {state, clues} = this._buildState(size, config)
 		let rating = 0
 
 		for (const clue of this._shuffle(clues, config)) {
@@ -96,10 +96,12 @@ export abstract class PuzzleGenerator<
 	 * puzzles of two attempts never share an array.
 	 *
 	 * @param size - the number of rows and of columns of the grid
+	 * @param config - the options of the solver and of the generator, as the caller gave them: a missing option has no
+	 * default here, the game uses its own. A game that needs none of them can leave this parameter out
 	 * @returns the data to hide the clues from, and the list of all the clues
 	 * @throws Error if the size is not valid for the game, or if no grid could be built
 	 */
-	protected abstract _buildState(size: GridSize): { state: State, clues: Clue[] }
+	protected abstract _buildState(size: GridSize, config: Partial<Config>): { state: State, clues: Clue[] }
 
 	/**
 	 * Hook: gives the order in which the clues are tried: the earlier a clue is, the more likely it is hidden. By

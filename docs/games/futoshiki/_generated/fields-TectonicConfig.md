@@ -1,0 +1,14 @@
+::: v-pre
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `maxRegionSize` | `number` | `5` | The greatest number of cells of a region, from 5 to 9. It is also the greatest value of the puzzle, and the most important option for the number of displayed values: about 15 % of the cells with 5, 30 % with 6 and 60 % with 9. Four cells that touch each other need four different values: with regions of 4 cells at most, almost every region must have 4 cells, and the generator almost never finds a grid. Throws: RangeError when it is not an integer from 5 to 9 |
+| `allowSingletons` | `boolean` | `true` | True to let the generator make regions of one cell. A region of one cell is always 1, so it gives a value for free. Throws: Error when it is not a boolean |
+| `subsets` | `boolean` | `true` | Search for the naked subsets (cells of a region sharing the same candidates). It is the last level of the logic of the solver, and it rarely finds what the other levels leave. |
+| `neighbours` | `boolean` | `true` | Search for the neighbours of a region (a cell that touches every place of a value in a region cannot hold this value). It is the second level of the logic of the solver: without it, more puzzles need a guess. |
+| `minDifficulty?` | `number` | `0` | Used by the generator: the lowest level wanted, from 0 to 6 (see `getDifficulty`). The generator makes new puzzles until one reaches the level, with a limit of attempts (`maxAttempts`); when the limit is reached, it gives the best puzzle that it made, which can be below the level. Without it (or 0), the first puzzle is given. The level must be reachable with the other options: from 2, `maxGuesses` must be at least the level minus 1. Throws: RangeError when it is not an integer from 0 to 6 |
+| `maxAttempts?` | `number` | `10` | Used by the generator: the most puzzles that it makes to reach `minDifficulty`, the first one included. From 1 to 20, 10 by default. With 1, the first puzzle is given. Every attempt is a whole generation, so the time is multiplied by the number of attempts that are made: lower it with options that make the generation slow (a high `maxGuesses` on a large grid). It has no effect without `minDifficulty`. Throws: RangeError when it is not an integer from 1 to 20 |
+| `maxGuesses` | `number` | `Infinity` | The maximum number of guesses of one search. When it is reached, the solver stops without a verdict (`unresolved`) and never claims uniqueness. 0 means no guess at all: the logic alone.<br><br>The solver of a game, called alone, has no limit by default (`Infinity`); the game itself limits it to 20 (see `GameConfigBase`). |
+| `trackDeductions` | `boolean` | `false` | Used by the solver: list the cells found by the logic in `SolverResult.deductions`. Off by default, because the generator calls the solver thousands of times. |
+
+:::

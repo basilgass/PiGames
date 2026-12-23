@@ -2,15 +2,16 @@
 
 import {onMounted, onUnmounted, ref, shallowRef} from "vue"
 import {Tectonic} from "../../../src/games/tectonic/tectonic"
-import type {PuzzleEvent} from "../../../src"
+import type {GridSize, PuzzleEvent} from "../../../src"
 import {createGrid, filter2D} from "../../../src/helpers/grid"
-import type {TectonicConfig, TectonicCell as TectonicCellType} from "../../../src/games/tectonic/tectonic.types"
-import {bits} from "../../../src/helpers/bits"
+import type {TectonicCell as TectonicCellType, TectonicConfig} from "../../../src/games/tectonic/tectonic.types"
+import TectonicCell from "./TectonicCell.vue"
 
-const size = ref(8)
+const size = ref<GridSize>({rows: 5, cols: 5})
 const tectonic = new Tectonic().emptyGrid(size.value)
-
+const valueSize = 5
 const cells = shallowRef<TectonicCellType[][]>({...tectonic.grid})
+const selected = ref(0)
 const candidatesMode = ref(false)
 const solved = ref(false)
 const canUndo = ref(false)
@@ -24,7 +25,7 @@ onMounted(() => {
 	unsubscribe = tectonic.onChange((event: PuzzleEvent) => {
 		if (event.type === 'grid') {
 			// Reload a new grid
-			size.value = event.size.rows
+			size.value = event.size
 
 		} else {
 			// check for contradictions
@@ -40,7 +41,7 @@ onMounted(() => {
 		solved.value = tectonic.isSolved()
 
 		// Update the cells.
-		cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
+		cells.value = createGrid({rows: size.value.rows, cols: size.value.cols}, (row, col) => {
 			return {...tectonic.grid[row][col]}
 		})
 
@@ -50,15 +51,28 @@ onMounted(() => {
 	// futo.generate(size.value, generatorConfig.value)
 	newGame(size.value)
 })
+
+function onSelectionChange(value: number) {
+	selected.value = value
+}
+
 onUnmounted(() => {
 	unsubscribe()
 })
 
-function newGame(newSize: number, difficulty?: TectonicConfig) {
+function newGame(newSize: GridSize, difficulty?: TectonicConfig) {
 	size.value = newSize
+// 	tectonic.parse(`_/1,2/1,_/2,_/2,1/3
+// _/1,_/1,_/2,_/2,_/3
+// _/4,_/4,_/5,5/3,_/3
+// 2/4,_/4,_/5,_/6,_/3
+// _/4,1/6,4/6,_/6,2/6`)
 	tectonic.generate(size.value, difficulty)
+
+	colorsByRegion.value = tectonic.getRegionsColor()
 }
 
+const colorsByRegion = ref<Map<number, number>>()
 
 function nextHint() {
 	// check if there are some errors.
@@ -84,7 +98,7 @@ function nextHint() {
 			tectonic.grid[cell.row][cell.col].contradiction.value = true
 		})
 
-		cells.value = createGrid({rows: size.value, cols: size.value}, (row, col) => {
+		cells.value = createGrid({rows: size.value.rows, cols: size.value.cols}, (row, col) => {
 			return {...tectonic.grid[row][col]}
 		})
 		return
@@ -113,22 +127,15 @@ function onValueClick(event: { row: number, col: number }) {
 	if (tectonic.grid[row][col].given !== null) return
 
 	if (candidatesMode.value) {
-		const candidates = bits.values(cells.value[row][col].userCandidates)
-		if (candidates.length === 0) {
-			tectonic.setUserCandidates(row, col, [0])
-		} else if(candidates[0]===0){
-			tectonic.setUserCandidates(row, col, [1])
-		}else{
-			tectonic.clearUserCandidates(row,col)
+		if (selected.value > 0) {
+			tectonic.toggleUserCandidate(row, col, selected.value)
+		} else {
+			tectonic.clearUserCandidates(row, col)
 		}
 	} else {
-		if (cells.value[row][col].userValue === null) {
-			tectonic.setUserValue(row, col, 0)
-		} else if (cells.value[row][col].userValue === 0) {
-			tectonic.setUserValue(row, col, 1)
-		} else {
-			tectonic.setUserValue(row, col, null)
-		}
+		const selectedValue = selected.value === 0 ? null : selected.value
+		const newValue = cells.value[row][col].userValue === selectedValue ? null : selectedValue
+		tectonic.setUserValue(row, col, newValue)
 	}
 }
 
@@ -140,22 +147,42 @@ defineExpose({newGame})
 	<article>
 		<div class="flex flex-col">
 			<div
-				v-for="row in size"
+				v-for="row in size.rows"
 				:key="`grid-row-${row}`"
 				class="flex"
 			>
 				<div
-					v-for="col in size"
+					v-for="col in size.cols"
 					:key="`grid-col-${col}`"
 				>
 					<TectonicCell
-						:size
 						:cell="cells[row-1][col-1]"
+						:colors-by-region
 						:highlight="1"
 						:show-errors="showErrors"
 						@on-value-click="onValueClick"
 					/>
 				</div>
+			</div>
+		</div>
+
+		<div class="flex gap-5 mt-10">
+			<div
+				v-for="i in (valueSize+1)"
+				:key="`select-button-${i}`"
+				class="border rounded aspect-square w-10 grid place-items-center cursor-pointer"
+				:class="( selected === (i % (valueSize + 1)) )? 'bg-slate-600': ''"
+				@click="onSelectionChange(i % (valueSize + 1))"
+			>
+				{{ i <= valueSize ? i : '∅' }}
+			</div>
+
+			<div
+				class="border rounded aspect-square w-10 grid place-items-center cursor-pointer"
+				:class="candidatesMode ? 'bg-slate-600': ''"
+				@click="candidatesMode = !candidatesMode"
+			>
+				N
 			</div>
 		</div>
 

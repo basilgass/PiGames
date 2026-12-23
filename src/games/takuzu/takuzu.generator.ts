@@ -20,14 +20,17 @@ type TakuzuClue = TakuzuValueClue
  * Ready-made options for `Takuzu.generate(size, config)`, one for each difficulty. Each preset is a
  * `Partial<TakuzuConfig>`: give it as it is, or spread it to change one option.
  *
- * - `easy`: the default options
- * - `medium`: with the big holes
+ * - `easy`: the logic alone, with no guess
+ * - `medium`: the logic alone, with the big holes (they are on by default, so it is the same as `easy` today)
  * - `hard`: with the big holes, at most 2 guesses
  * - `expert`: at most 4 guesses, and a puzzle of level 2 at least
+ *
+ * `maxGuesses` is a ceiling and the game gives 20 when an option says nothing: a preset that must give a puzzle for the
+ * logic alone says `maxGuesses: 0`. Without it, the puzzles of `easy` needed 14 to 17 guesses (level 5).
  */
 export const TAKUZU_PRESETS: Record<Difficulty, Partial<TakuzuConfig>> = {
-	easy: {},
-	medium: {bigHoles: true},
+	easy: {maxGuesses: 0},
+	medium: {maxGuesses: 0, bigHoles: true},
 	hard: {bigHoles: true, maxGuesses: 2},
 	expert: {maxGuesses: 4, minDifficulty: 2}
 }

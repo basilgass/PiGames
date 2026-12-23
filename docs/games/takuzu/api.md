@@ -221,7 +221,7 @@ const game = new Takuzu().generate(10, TAKUZU_PRESETS.hard)
 new Takuzu().generate(10, {...TAKUZU_PRESETS.hard, maxGuesses: 1})
 ```
 
-Each value is a `Partial<TakuzuConfig>`. `expert` asks for a minimum level of 2 (at least two guesses are needed). `easy` and `medium` are the same today, because `bigHoles` is on by default.
+Each value is a `Partial<TakuzuConfig>`. `expert` asks for a minimum level of 2 (at least two guesses are needed). `easy` and `medium` are the same today, because `bigHoles` is on by default. Both say `maxGuesses: 0` on purpose: the game gives 20 when a preset says nothing, and the puzzles of `easy` then needed 14 to 17 guesses on average (level 5).
 
 ### Duration of the generation
 

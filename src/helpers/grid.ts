@@ -243,6 +243,27 @@ export function some2D<T>(
 	return false
 }
 
+/**
+ * Looks for the first cell of a grid that a function accepts, by row then by column. The search stops at that cell.
+ *
+ * @param grid - the grid
+ * @param search - receives the value, the row, the column and the grid; true for the cell that is looked for
+ * @returns the place and the value of the first cell that is accepted, or `null` when no cell is (and for an empty grid)
+ */
+export function find2D<T>(grid: T[][], search: (value: T, row: number, col: number, _grid: T[][]) => boolean): {
+	row: number,
+	col: number,
+	cell: T
+} | null {
+	for (let row = 0; row < grid.length; row++) {
+		for (let col = 0; col < grid[row].length; col++) {
+			if (search(grid[row][col], row, col, grid)) return {row, col, cell: grid[row][col]}
+		}
+	}
+
+	return null
+}
+
 // ---------------------------------------------------------------------------
 // Reading a cell, and the cells of its row and column
 // ---------------------------------------------------------------------------
@@ -409,8 +430,8 @@ export function getNeighbours<T>(grid: T[][], row: number, col: number, directio
 export function getNeighboursMask<T>(grid: T[][], row: number, col: number, getValue: (cell: T) => number | null, withDiagonals = false): number {
 	let mask = 0
 
-	const neighbours: (T|null)[] = Object.values(getAdjacentCells(grid, row, col))
-	if(withDiagonals) neighbours.push(...Object.values(getDiagonalCells(grid, row, col)))
+	const neighbours: (T | null)[] = Object.values(getAdjacentCells(grid, row, col))
+	if (withDiagonals) neighbours.push(...Object.values(getDiagonalCells(grid, row, col)))
 
 	neighbours
 		.map(cell => cell === null ? null : getValue(cell))

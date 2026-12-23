@@ -11,7 +11,7 @@ import type {
 import {generateTectonic} from "./tectonic.generator"
 import {forEach2D, getConnectedCells, getNeighboursMask, isGridOfSize, map2D} from "../../helpers/grid"
 import {solveTectonic} from "./tectonic.solver"
-import {areRegionsConnected, regionSizes} from "./tectonic.helpers"
+import {areRegionsConnected, getAdjacentRegions, getRegionSizes} from "./tectonic.helpers"
 import {withPosition} from "../../core/game.errors"
 import {validateInteger} from "../../helpers/validate"
 import {bits} from "../../helpers/bits"
@@ -49,6 +49,85 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 		return map2D(this._cells, cell => cell.region)
 	}
 
+	/**
+	 * Gives a color to every region, so that two regions that touch by a side never have the same color: a number from 0
+	 * to 3. Four colors are always enough for a flat map, and three are not (a region that is surrounded by five regions
+	 * that touch one after the other needs a fourth one). It is meant for an interface that draws the regions apart.
+	 *
+	 * The regions are colored by a search with backtracking: the region that has the fewest colors still free comes first,
+	 * and the search goes back when a region has no color left. The answer is always the same for the same regions.
+	 *
+	 * @returns the color of every region, by region number, as a new map: changing it does not change the game
+	 */
+	getRegionsColor(): Map<number, number> {
+		// The four color theorem: a flat map needs four colors at most, so two adjacent regions never share a color.
+		const maskByRegion = new Map<number, number>()
+		const colorByRegion = new Map<number, number>()
+		const regions = this.getRegions()
+		const adjacentRegionsByRegion = new Map<number, number[]>()
+
+		forEach2D(regions, region => {
+			if (adjacentRegionsByRegion.has(region)) return
+			adjacentRegionsByRegion.set(region, getAdjacentRegions(regions, region))
+			maskByRegion.set(region, bits.fromValues([0, 1, 2, 3]))
+		})
+
+		const setColor = () => {
+			// get the region with the less available colors
+			let bestMask = 0
+			let bestRegion = 0
+
+			for (const [region, mask] of maskByRegion) {
+				if(colorByRegion.has(region)) continue
+				if(mask === 0) return false
+				if(bestMask===0) {
+					bestMask = mask
+					bestRegion = region
+				}
+
+				if(bits.count(mask)<bits.count(bestMask)){
+					bestMask = mask
+					bestRegion = region
+				}
+			}
+
+			// All region has a color!
+			if(bestRegion===0) return true
+
+			for(const color of bits.values(bestMask)){
+				maskByRegion.set(bestRegion, bits.remove(bestMask, color))
+				colorByRegion.set(bestRegion, color)
+
+				// Remove the color to all adjacent masks.
+				const prevMasks = new Map<number, number>()
+				adjacentRegionsByRegion.get(bestRegion)?.forEach(adj => {
+					prevMasks.set(adj, maskByRegion.get(adj)!)
+					const m = maskByRegion.get(adj)!
+					if (m === 0) return
+					maskByRegion.set(adj, bits.remove(m, color))
+				})
+
+				if(setColor()) return true
+
+				// Restore the color mask
+				maskByRegion.set(bestRegion, bestMask)
+				colorByRegion.delete(bestRegion)
+
+				// Give back the masks of the adjacent regions, as they were before this color.
+				adjacentRegionsByRegion.get(bestRegion)?.forEach(adj => {
+					maskByRegion.set(adj, prevMasks.get(adj)!)
+				})
+			}
+
+			return false
+		}
+
+		setColor()
+
+
+		return colorByRegion
+	}
+
 	// ---------------------------------------------------------------------------
 	// Validation
 	// ---------------------------------------------------------------------------
@@ -75,7 +154,7 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 
 		const regions = this.getRegions()
 		const regionValues = new Map<number, number[]>()
-		const sizes = regionSizes(regions)
+		const sizes = getRegionSizes(regions)
 
 		// 2. The values of every region
 		forEach2D(this._cells, (cell, row, col) => {
@@ -165,28 +244,9 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 	 * @returns true if the value is from 1 to the size of the biggest region
 	 */
 	protected override _validatePuzzleValue(value: number, _row: number, _col: number, puzzle?: TectonicPuzzle | undefined): boolean {
-		const sizes = regionSizes(puzzle?.regions ?? map2D(this._cells, cell => cell.region))
+		const sizes = getRegionSizes(puzzle?.regions ?? map2D(this._cells, cell => cell.region))
 		const maxSize = Math.max(...sizes.values())
 		return value >= 1 && value <= maxSize
-	}
-
-	/**
-	 * Hook: the regions of the puzzle, read from the cells.
-	 *
-	 * @returns the regions, by row then by column, as a new grid
-	 */
-	protected override _extraPuzzle(): Omit<TectonicPuzzle, "givens" | "rows" | "cols"> {
-		return {regions: map2D(this._cells, cell => cell.region)}
-	}
-
-	/**
-	 * Hook: writes in the cells the regions of the puzzle. The grid is new, with the rows and columns of the puzzle, and
-	 * the puzzle has been checked.
-	 *
-	 * @param puzzle - the puzzle
-	 */
-	protected override _loadExtraPuzzle(puzzle: TectonicPuzzle) {
-		forEach2D(puzzle.regions, (region, row, col) => this._cells[row][col].region = region)
 	}
 
 	/**
@@ -204,7 +264,7 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 		// checked (`_validatePuzzleValue`) before this method, with regions that may not have this shape yet.
 		if (!isGridOfSize(puzzle.regions, puzzle.rows, puzzle.cols)) throw new Error(`Region grid must be of size ${puzzle.rows}x${puzzle.cols}`)
 
-		const sizes = regionSizes(puzzle.regions)
+		const sizes = getRegionSizes(puzzle.regions)
 
 		// Each region id must be an integer, 1 or greater. A region has no maximum size, and a region of one cell is valid.
 		const ids: number[] = []
@@ -240,21 +300,55 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 	}
 
 	/**
+	 * Hook: the regions of the puzzle, read from the cells.
+	 *
+	 * @returns the regions, by row then by column, as a new grid
+	 */
+	protected override _extraPuzzle(): Omit<TectonicPuzzle, "givens" | "rows" | "cols"> {
+		return {regions: map2D(this._cells, cell => cell.region)}
+	}
+
+	/**
+	 * Hook: writes in the cells the regions of the puzzle. The grid is new, with the rows and columns of the puzzle, and
+	 * the puzzle has been checked.
+	 *
+	 * @param puzzle - the puzzle
+	 */
+	protected override _loadExtraPuzzle(puzzle: TectonicPuzzle) {
+		forEach2D(puzzle.regions, (region, row, col) => this._cells[row][col].region = region)
+	}
+
+	/**
 	 * Hook: checks the options of Tectonic and gives them with their default values.
 	 *
 	 * - `allowSingletons`: a region can have one cell; `true` by default
-	 * - `maxRegionSize`: the greatest size of a region, from 4 to 9; 5 by default. Below 4, no grid exists: four cells that
-	 * touch each other need four different values.
+	 * - `maxRegionSize`: the greatest size of a region, from 5 to 9; 5 by default. Four cells that touch each other need
+	 * four different values, so with regions of 4 cells at most almost every region must have 4 cells, and the generator
+	 * almost never finds a grid.
+	 * - `neighbours`: the solver uses the technique `neighbour`; `true` by default
+	 * - `subsets`: the solver uses the technique `subset`; `true` by default
 	 *
 	 * @param config - the options given by the caller
 	 * @returns the options of the game, complete
-	 * @throws Error if `allowSingletons` is not a boolean
-	 * @throws RangeError if `maxRegionSize` is not an integer from 4 to 9
+	 * @throws Error if `allowSingletons`, `neighbours` or `subsets` is not a boolean
+	 * @throws RangeError if `maxRegionSize` is not an integer from 5 to 9
 	 */
 	protected override _validateExtraConfig(config: Partial<TectonicConfig>): Partial<TectonicConfig> {
 		const cfg: Partial<TectonicConfig> = {
 			allowSingletons: true,
+			subsets: true,
+			neighbours: true,
 			maxRegionSize: 5
+		}
+
+		if (config.subsets !== undefined) {
+			if (typeof config.subsets === 'boolean') cfg.subsets = config.subsets
+			else throw new Error('config.subsets must be a boolean')
+		}
+
+		if (config.neighbours !== undefined) {
+			if (typeof config.neighbours === 'boolean') cfg.neighbours = config.neighbours
+			else throw new Error('config.neighbours must be a boolean')
 		}
 
 		if (config.allowSingletons !== undefined) {
@@ -263,7 +357,7 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 		}
 
 		if (config.maxRegionSize !== undefined) {
-			cfg.maxRegionSize = validateInteger(config.maxRegionSize, 4, 9, 'maxRegionSize')
+			cfg.maxRegionSize = validateInteger(config.maxRegionSize, 5, 9, 'maxRegionSize')
 		}
 
 		return cfg
@@ -361,12 +455,23 @@ export class Tectonic extends GameFacade<TectonicSpec> {
 		}).join('\n')
 	}
 
-	/** Hook: the solver of Tectonic. */
+	/**
+	 * Hook: the solver of Tectonic (see `solveTectonic`).
+	 *
+	 * @param puzzle - the puzzle to solve
+	 * @param config - the options of the solver
+	 * @returns the answer of the solver
+	 */
 	protected override _solveGame(puzzle: TectonicPuzzle, config: Partial<SolverConfig>): SolverResult<TectonicDeductionTechnique> {
 		return solveTectonic(puzzle, config)
 	}
 
-	/** Hook: the generator of Tectonic. */
+	/**
+	 * Hook: the generator of Tectonic.
+	 *
+	 * @param config - the options of the game, complete
+	 * @returns the puzzle
+	 */
 	protected override _generatePuzzle(config: TectonicConfig): TectonicPuzzle {
 		return generateTectonic(this._size, config)
 	}

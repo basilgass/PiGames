@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {shuffleWeighted} from "../src/helpers/HelpersFunction"
+import {randomItem, shuffleWeighted} from "../src/helpers/HelpersFunction"
 
 /**
  * Expected API:
@@ -172,5 +172,58 @@ describe('shuffleWeighted - tendency', () => {
 
             expect([...result].sort((a, b) => a - b)).toEqual(numbers(15))
         }
+    })
+})
+
+describe('randomItem', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    test('gives an item of the list', () => {
+        const items = ['a', 'b', 'c']
+
+        for (let i = 0; i < 50; i++) expect(items).toContain(randomItem(items))
+    })
+
+    test('a list of one item gives that item', () => {
+        expect(randomItem([7])).toBe(7)
+    })
+
+    test('the random number picks the place: 0 gives the first item, the greatest below 1 the last one', () => {
+        const items = ['a', 'b', 'c', 'd']
+
+        vi.spyOn(Math, 'random').mockReturnValue(0)
+        expect(randomItem(items)).toBe('a')
+
+        vi.spyOn(Math, 'random').mockReturnValue(0.999999)
+        expect(randomItem(items)).toBe('d')
+    })
+
+    test('every item can come, about as often as the others', () => {
+        vi.spyOn(Math, 'random').mockImplementation(seededRandom(1))
+        const counts = new Map<number, number>()
+
+        for (let i = 0; i < 4000; i++) {
+            const item = randomItem([0, 1, 2, 3])
+            counts.set(item, (counts.get(item) ?? 0) + 1)
+        }
+
+        for (const item of [0, 1, 2, 3]) {
+            expect(counts.get(item) ?? 0).toBeGreaterThan(800)
+            expect(counts.get(item) ?? 0).toBeLessThan(1200)
+        }
+    })
+
+    test('the list is not changed', () => {
+        const items = [1, 2, 3]
+
+        randomItem(items)
+
+        expect(items).toEqual([1, 2, 3])
+    })
+
+    test('an empty list is an error', () => {
+        expect(() => randomItem([])).toThrow(Error)
     })
 })

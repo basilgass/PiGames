@@ -1,9 +1,9 @@
 import {describe, expect, test} from 'vitest'
-import {areRegionsConnected, isRegionConnected, regionSizes} from "../src/games/tectonic/tectonic.helpers"
+import {areRegionsConnected, getRegionSizes, isRegionConnected} from "../src/games/tectonic/tectonic.helpers"
 
 /** Tells if the region of a cell is in one piece, with the size of that region worked out from the grid. */
 const connectedAt = (regions: number[][], row: number, col: number) =>
-    isRegionConnected(regions, regionSizes(regions).get(regions[row][col])!, row, col)
+    isRegionConnected(regions, getRegionSizes(regions).get(regions[row][col])!, row, col)
 
 describe('isRegionConnected', () => {
     test('a region of one cell is connected', () => {

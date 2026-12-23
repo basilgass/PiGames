@@ -10,4 +10,7 @@ features:
   - title: Takuzu
     details: Générateur et solveur
     link: /games/takuzu/
+  - title: Tectonic
+    details: Générateur et solveur
+    link: /games/tectonic/
 ---

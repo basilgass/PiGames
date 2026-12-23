@@ -23,17 +23,41 @@ export interface TectonicContradiction {
 }
 
 /**
- * The options of the generator of Tectonic, with the ones of the solver and of the generator that every game has.
- * Both are optional when the options are given (`Partial`): a missing one takes its default value.
+ * The options of Tectonic (the regions, and the logic of the solver), with the ones of the solver and of the generator
+ * that every game has. All are optional when the options are given (`Partial`): a missing one takes its default value.
  */
 export interface TectonicConfig extends GameConfigBase{
 	/**
-	 * The greatest number of cells of a region, from 4 to 9; 5 by default. It is also the greatest value of the puzzle.
-	 * Under 4 no grid exists: four cells that touch each other need four different values.
+	 * The greatest number of cells of a region, from 5 to 9. It is also the greatest value of the puzzle, and the most
+	 * important option for the number of displayed values: about 15 % of the cells with 5, 30 % with 6 and 60 % with 9.
+	 * Four cells that touch each other need four different values: with regions of 4 cells at most, almost every region
+	 * must have 4 cells, and the generator almost never finds a grid.
+	 *
+	 * @default 5
+	 * @throws RangeError when it is not an integer from 5 to 9
 	 */
 	maxRegionSize: number,
-	/** True to let the generator make regions of one cell; `true` by default. */
-	allowSingletons: boolean
+	/**
+	 * True to let the generator make regions of one cell. A region of one cell is always 1, so it gives a value for free.
+	 *
+	 * @default true
+	 * @throws Error when it is not a boolean
+	 */
+	allowSingletons: boolean,
+	/**
+	 * Search for the naked subsets (cells of a region sharing the same candidates). It is the last level of the logic
+	 * of the solver, and it rarely finds what the other levels leave.
+	 *
+	 * @default true
+	 */
+	subsets: boolean,
+	/**
+	 * Search for the neighbours of a region (a cell that touches every place of a value in a region cannot hold this
+	 * value). It is the second level of the logic of the solver: without it, more puzzles need a guess.
+	 *
+	 * @default true
+	 */
+	neighbours: boolean
 }
 
 /**
@@ -47,8 +71,17 @@ export interface TectonicPuzzle extends GamePuzzleBase{
 	regions: number[][]
 }
 
-/** The techniques of the logic of the solver. */
-export type TectonicDeductionTechnique = 'single' | 'remaining'
+/**
+ * The techniques of the logic of the solver, by level:
+ * - `single` (level 1): the values of the cells that are solved are removed from the cells of their region and from the
+ * cells that touch them, and a cell is reduced to the values of its own region;
+ * - `hidden single` (level 1): a value that only one cell of a region can hold goes to that cell;
+ * - `neighbour` (level 2, option `neighbours`): when every place of a value in a region touches the same cell outside
+ * the region, that cell cannot hold the value;
+ * - `subset` (level 3, option `subsets`): `n` cells of a region that share the same `n` candidates keep them, and the
+ * other cells of the region lose them.
+ */
+export type TectonicDeductionTechnique = 'single' | 'hidden single' | 'subset' | 'neighbour'
 
 /**
  * The whole state of a game, made of numbers, texts and arrays only: it can be saved as JSON and restored with
